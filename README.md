@@ -8,6 +8,7 @@ End-to-end tests for [automationexercise.com](https://automationexercise.com), w
 | **Last local run** | 16 / 16 passed in ~53 s (3 workers, Chromium). See [Execution Report](#execution-report) |
 | **Stability** | Full suite run 3× back to back (`--repeat-each=3`): 48 / 48 passed, 0 flaky |
 | **Bugs found** | 1 security defect: [BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) |
+| **CI** | Pipeline included, but **it cannot pass on GitHub-hosted runners**: the site's Cloudflare bot protection blocks them (HTTP 403 or a "One moment, please..." challenge page). Manual trigger only. Details and evidence in [§8](#8-ci-pipeline) |
 | **Strategy** | [TEST_STRATEGY.md](TEST_STRATEGY.md) |
 
 ---
@@ -151,7 +152,14 @@ A report from a full local run is committed in [`reports/`](reports/):
 
 `.github/workflows/playwright.yml` is triggered **manually** (Actions → E2E Tests → Run workflow), with an optional `grep` filter such as `@smoke`.
 
-> **Why not on every push?** The first CI run ([run 45969726523](https://github.com/huynq00/automation-test-assignment/actions/runs/45969726523)) failed all 16 tests. The setup steps (install, type check, browser install) all passed. The Playwright trace shows every request to the site answered with **HTTP 403 from `server: cloudflare`**, and the failure screenshots are blank pages. automationexercise.com blocks GitHub-hosted runner IPs as bots. A red ❌ on every push would only report that block, so the automatic triggers were removed.
+> ⚠️ **Known limitation: CI cannot pass on GitHub-hosted runners.** automationexercise.com is protected by Cloudflare, which treats GitHub's datacenter IPs as bots. No test ever reaches the real site, so the result says nothing about the test code. The same suite passes locally (see [Execution Report](#execution-report)).
+>
+> | Run | Setup steps | Tests | What the site returned |
+> |---|---|---|---|
+> | [45969726523](https://github.com/huynq00/automation-test-assignment/actions/runs/45969726523) (push) | ✅ | ❌ 16/16 | **HTTP 403** from `server: cloudflare`; blank pages in the failure screenshots |
+> | [45982554686](https://github.com/huynq00/automation-test-assignment/actions/runs/45982554686) (manual) | ✅ | ❌ 16/16 | **Bot challenge page** titled *"One moment, please..."* (HTML instead of JSON from the API, no site content in the UI) |
+>
+> Because of this, the automatic `push` / `pull_request` / nightly triggers were removed: a red ❌ on every push would only report the block. The workflow is kept so the pipeline design can be reviewed and reused. The tests deliberately do **not** try to bypass the bot protection.
 >
 > To run it in CI for real, use a **self-hosted runner** (`runs-on: self-hosted`) on a machine whose IP the site accepts, or point `BASE_URL` at an environment that allows CI traffic. Once that is in place, re-enable `push`, `pull_request` and a nightly `schedule`.
 
