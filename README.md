@@ -5,7 +5,7 @@ End-to-end tests for [automationexercise.com](https://automationexercise.com), w
 | | |
 |---|---|
 | **Tests** | 16 (13 UI + 3 API), covering all 5 required tasks plus extra negative/edge cases |
-| **Last local run** | 16 / 16 passed in ~53 s (3 workers, Chromium). See [Execution Report](#execution-report) |
+| **Last local run** | 16 / 16 passed in ~57 s (3 workers, Chromium, 2026-11-27). See [Execution Report](#execution-report) |
 | **Stability** | Full suite run 3× back to back (`--repeat-each=3`): 48 / 48 passed, 0 flaky |
 | **Bugs found** | 1 security defect: [BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) |
 | **CI** | Pipeline included, but **it cannot pass on GitHub-hosted runners**: the site's Cloudflare bot protection blocks them (HTTP 403 or a "One moment, please..." challenge page). Manual trigger only. Details and evidence in [§8](#8-ci-pipeline) |
