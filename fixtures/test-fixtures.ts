@@ -61,15 +61,21 @@ export const test = base.extend<Pages & TestData>({
     const user = buildUser();
     await use(user);
     // Teardown: keep the shared demo DB clean even if the test failed midway.
-    await api.deleteAccount(user.email, user.password);
+    await cleanup(api, user);
   },
 
   registeredUser: async ({ api }, use) => {
     const user = buildUser();
     await api.createAccount(user);
     await use(user);
-    await api.deleteAccount(user.email, user.password);
+    await cleanup(api, user);
   },
 });
+
+/** Best-effort teardown: a cleanup problem becomes a report annotation, not a failure. */
+async function cleanup(api: AutomationExerciseApi, user: User): Promise<void> {
+  const warning = await api.cleanupAccount(user.email, user.password);
+  if (warning) test.info().annotations.push({ type: 'cleanup-warning', description: warning });
+}
 
 export { expect };

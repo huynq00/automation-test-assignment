@@ -21,7 +21,7 @@ export class AutomationExerciseApi {
   constructor(private readonly request: APIRequestContext) {}
 
   async createAccount(user: User): Promise<void> {
-    const body = await this.post('/api/createAccount', {
+    const body = await this.send('POST', '/api/createAccount', {
       name: user.name,
       email: user.email,
       password: user.password,
@@ -46,19 +46,69 @@ export class AutomationExerciseApi {
     });
   }
 
-  /** Best-effort cleanup — never fails the test if the account is already gone. */
   async deleteAccount(email: string, password: string): Promise<ApiResponseBody> {
-    const res = await this.request.delete('/api/deleteAccount', { form: { email, password } });
-    return (await res.json()) as ApiResponseBody;
+    return this.send('DELETE', '/api/deleteAccount', { email, password });
+  }
+
+  /**
+   * Teardown helper: best-effort delete that NEVER throws.
+   * A cleanup problem (site down, account already deleted by the test) must not
+   * turn a test that already verified its behaviour into a red result.
+   * Returns a warning instead, which the fixture attaches to the report.
+   */
+  async cleanupAccount(email: string, password: string): Promise<string | undefined> {
+    try {
+      const body = await this.deleteAccount(email, password);
+      // 200 = deleted, 404 = already gone (e.g. TC-15 deletes it itself)
+      if (body.responseCode !== 200 && body.responseCode !== 404) {
+        return `Cleanup of ${email} returned ${JSON.stringify(body)}`;
+      }
+      return undefined;
+    } catch (error) {
+      return `Cleanup of ${email} failed: ${(error as Error).message.split('\n')[0]}`;
+    }
   }
 
   async verifyLogin(email: string, password: string): Promise<ApiResponseBody> {
-    return this.post('/api/verifyLogin', { email, password });
+    return this.send('POST', '/api/verifyLogin', { email, password });
   }
 
-  private async post(path: string, form: Record<string, string>): Promise<ApiResponseBody> {
-    const res = await this.request.post(path, { form });
-    expect(res.ok(), `${path} returned HTTP ${res.status()}`).toBeTruthy();
-    return (await res.json()) as ApiResponseBody;
+  /**
+   * Sends a form request and parses the JSON body.
+   *
+   * The public demo site intermittently answers 5xx (mostly 503) with an HTML
+   * error page — observed locally on 2026-11-27. Those are infrastructure
+   * failures, not product behaviour, so they are retried with a short back-off.
+   * Anything else is returned or thrown immediately:
+   *  - 2xx JSON (incl. business errors like responseCode 404) -> caller asserts it
+   *  - 4xx (e.g. 403 from Cloudflare bot protection) -> no point retrying
+   */
+  private async send(
+    method: 'POST' | 'DELETE',
+    path: string,
+    form: Record<string, string>,
+    attempts = 3,
+  ): Promise<ApiResponseBody> {
+    let lastProblem = '';
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      const res = await this.request.fetch(path, { method, form });
+      const status = res.status();
+      const text = await res.text();
+
+      if (res.ok()) {
+        try {
+          return JSON.parse(text) as ApiResponseBody;
+        } catch {
+          lastProblem = `HTTP ${status} with non-JSON body: ${text.slice(0, 80)}`;
+        }
+      } else if (status >= 500) {
+        lastProblem = `HTTP ${status}`;
+      } else {
+        throw new Error(`${method} ${path} returned HTTP ${status}`);
+      }
+
+      if (attempt < attempts) await new Promise((r) => setTimeout(r, 1_000 * attempt));
+    }
+    throw new Error(`${method} ${path} failed after ${attempts} attempts (${lastProblem})`);
   }
 }

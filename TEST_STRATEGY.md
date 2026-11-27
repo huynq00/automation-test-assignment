@@ -103,13 +103,14 @@ TASK 2 says "login with the account just created". We create that account throug
 |---|---|---|---|---|
 | R1 | **Third-party ads** (Google vignette pop-ups, late iframes) cover elements or shift the layout, causing random click failures | High | High | All ad domains are aborted at the network layer (`utils/ad-blocker.ts`) for every test |
 | R2 | **Shared public environment**: other people create the same data, the DB fills up, the site may be reset | High | Medium | Unique email per test; API setup and **teardown** of every account; no reliance on pre-existing data |
-| R3 | **No control over deployments**: the site can change markup or text at any time, with no versioning or changelog | Medium | High | Stable `data-qa` / role locators; locators kept in one place (page objects); **nightly CI** catches changes even without commits |
-| R4 | **Race between Playwright and page scripts**: a click lands before jQuery binds its handler; it "succeeds" but nothing happens | Medium | High | Found during a 3× repeat run. Fixed with an explicit `waitForPageReady()` in the page objects before JS-dependent actions |
-| R5 | **Transient UI**: the "Your order has been placed successfully!" message exists for only a few ms before the redirect | High | Medium | The payment POST is held with `page.route` while asserting, then released, so the check is deterministic |
+| R3 | **No control over deployments**: the site can change markup or text at any time, with no versioning or changelog | Medium | High | Stable `data-qa` / role locators; locators kept in one place (page objects). A nightly CI run would catch changes without commits, but is blocked for now (R11) |
+| R4 | **Race between Playwright and page scripts**: a click lands before jQuery binds its handler; it "succeeds" but nothing happens | Medium | High | Found during a 3× repeat run. Fixed with an explicit `waitForPageReady()` in the page objects before JS-dependent actions (add to cart, proceed to checkout, payment form) |
+| R5 | **Transient UI**: the "Your order has been placed successfully!" message exists for only a few ms before the redirect | High | Medium | A `submit` listener on `document` records the message state right after the site's handler runs and reports it via `exposeBinding`. A first version that held the POST with `page.route` proved flaky: Playwright pauses DOM queries during a pending navigation, and holding the request kept that navigation pending |
 | R6 | **The API always returns HTTP 200**; the real status is in the JSON body | Certain | Medium | Assertions check the body's `responseCode` and `message`, not the HTTP status |
-| R7 | **Network latency / site slowness** (free hosting, Cloudflare) | Medium | Medium | Sensible action (15 s) and navigation (30 s) timeouts; 1 retry **in CI only**, so a flaky pass is reported as "flaky" and not hidden |
+| R7 | **Unstable demo server**: slowness, HTTP 503, "This website is under heavy load (queue full)" pages and Cloudflare 520 errors, all observed on 2026-11-27 | High | High | API setup calls retry on 5xx (up to 3 attempts, never on 4xx); account cleanup never fails a test (it becomes a `cleanup-warning` annotation); 15 s / 30 s timeouts; 1 retry **in CI only**, so a flaky pass is reported as "flaky" and not hidden. UI pages that return "queue full" are **not** retried inside the test: that would hide real outages |
 | R8 | **Rate limiting or bot protection** under heavy parallel runs | Low | High | Workers are capped (3 locally, 2 in CI); API setup reduces UI traffic |
 | R9 | **Test data drift**: product names or prices change | Low | Medium | The listing is asserted against `products.json` first, so the failure points at the data |
+| R11 | **CI blocked by bot protection**: Cloudflare answers HTTP 403 to GitHub-hosted runner IPs, so all tests fail in GitHub Actions regardless of code | Certain (on GitHub-hosted runners) | High | Proven with trace evidence in run 45969726523. Automatic CI triggers removed to avoid a misleading red status; pipeline kept for manual / self-hosted use (README §8) |
 | R10 | **False confidence**: a test passes but checks too little | Medium | High | Assertions on URL, text and data; negative tests also check that the user is *not* logged in; API cross-check |
 
 ## 6. Defects found
@@ -121,17 +122,19 @@ TASK 2 says "login with the account just created". We create that account throug
 Other observations (not filed as bugs, but worth raising):
 - The API returns HTTP 200 for every outcome (R6), which breaks standard HTTP semantics.
 - The order confirmation message is unhidden by JavaScript just before navigation (R5), so a real user never sees it.
+- Availability: under moderate load the site returns 503, "queue full" or 520 pages (R7), and it blocks datacenter IPs (R11).
 
 ## 7. Improvements with more time
 
-1. **Cross-browser and mobile:** add Firefox, WebKit and a `Pixel 7` project in `playwright.config.ts`. Run all of them nightly and Chromium only on PRs.
-2. **Authenticated state reuse:** log in once per worker with `storageState` for tests where login is a precondition, not the feature under test (TC-11). This saves about 4 s per test.
-3. **Publish the HTML report** to GitHub Pages from CI, and post a summary comment on PRs.
-4. **Notifications:** post nightly failures to Slack or Teams.
-5. **Fill the backlog in §4**, starting with the High items.
-6. **Data-driven registration validation** from a CSV or JSON table.
-7. **Accessibility:** run `@axe-core/playwright` on the key pages.
-8. **Visual regression:** `toHaveScreenshot()` on stable regions (the header and the cart table) with ads masked.
-9. **Allure report** if stakeholders want history and trend charts.
-10. **Linting:** ESLint with `eslint-plugin-playwright` and Prettier, plus a pre-commit hook, so style and common mistakes (missing `await`, `page.waitForTimeout`) are caught before review.
-11. **Contract tests** for the remaining public API endpoints (products, brands, search).
+1. **Make CI run for real:** self-hosted runner or an environment that allows CI traffic, then re-enable push / PR / nightly triggers (R11).
+2. **Cross-browser and mobile:** add Firefox, WebKit and a `Pixel 7` project in `playwright.config.ts`. Run all of them nightly and Chromium only on PRs.
+3. **Authenticated state reuse:** log in once per worker with `storageState` for tests where login is a precondition, not the feature under test (TC-11). This saves about 4 s per test.
+4. **Publish the HTML report** to GitHub Pages from CI, and post a summary comment on PRs.
+5. **Notifications:** post nightly failures to Slack or Teams.
+6. **Fill the backlog in §4**, starting with the High items.
+7. **Data-driven registration validation** from a CSV or JSON table.
+8. **Accessibility:** run `@axe-core/playwright` on the key pages.
+9. **Visual regression:** `toHaveScreenshot()` on stable regions (the header and the cart table) with ads masked.
+10. **Allure report** if stakeholders want history and trend charts.
+11. **Linting:** ESLint with `eslint-plugin-playwright` and Prettier, plus a pre-commit hook, so style and common mistakes (missing `await`, `page.waitForTimeout`) are caught before review.
+12. **Contract tests** for the remaining public API endpoints (products, brands, search).

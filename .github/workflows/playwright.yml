@@ -1,20 +1,19 @@
 name: E2E Tests
 
+# Manual trigger only.
+# automationexercise.com sits behind Cloudflare bot protection, which answers
+# HTTP 403 to GitHub-hosted runner IPs (verified in run 45969726523: every
+# request got 403 from `server: cloudflare`, before any test logic ran).
+# Running on push would therefore always show a red ❌ that says nothing about
+# the tests. The pipeline is kept ready to use on a self-hosted runner or
+# against an environment that allows CI traffic (see README §8).
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       grep:
         description: 'Only run tests matching this tag/title (e.g. @smoke). Empty = all.'
         required: false
         default: ''
-  schedule:
-    # Nightly run (01:00 UTC = 08:00 Vietnam) — catches breakages on the public
-    # demo site even on days nobody pushes code.
-    - cron: '0 1 * * *'
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -52,6 +51,7 @@ jobs:
       - name: Write summary
         if: ${{ !cancelled() }}
         run: |
+          [ -f test-results/results.json ] || { echo "No results.json - tests did not run" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           node -e '
             const r = require("./test-results/results.json").stats;
             const ms = Math.round(r.duration / 1000);

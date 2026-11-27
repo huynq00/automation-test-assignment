@@ -73,10 +73,11 @@ test.describe('Checkout', { tag: '@checkout' }, () => {
     });
 
     await test.step('Pay and verify "Your order has been placed successfully!"', async () => {
-      const release = await paymentPage.payWithHeldSubmission(payment.validCard);
-      await expect(paymentPage.orderSuccessFlashMessage).toBeVisible();
-      await expect(paymentPage.orderSuccessFlashMessage).toHaveText('Your order has been placed successfully!');
-      await release();
+      // The message only lives between submit and redirect, so it is captured
+      // at submit time (see PaymentPage.payAndCaptureFlashMessage).
+      const flash = await paymentPage.payAndCaptureFlashMessage(payment.validCard);
+      expect(flash.visible, 'flash message is displayed on submit').toBe(true);
+      expect(flash.text).toBe('Your order has been placed successfully!');
     });
 
     await test.step('Verify order confirmation page', async () => {

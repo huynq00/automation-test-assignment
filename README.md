@@ -18,13 +18,13 @@ End-to-end tests for [automationexercise.com](https://automationexercise.com), w
 |---|---|
 | [Playwright Test](https://playwright.dev) 1.65 | Test runner, browser automation, API client, HTML report |
 | TypeScript (strict) | Type safety for page objects and test data |
-| GitHub Actions | CI pipeline (push, PR, nightly, manual) |
+| GitHub Actions | CI pipeline (manual trigger, see §8) |
 
 No extra libraries are needed: test data is generated with Node's built-in `crypto.randomUUID()`.
 
 ## 2. Prerequisites
 
-- **Node.js ≥ 18** (tested on 22 and 24)
+- **Node.js ≥ 18** (developed and run on Node 24; the CI config uses Node 22)
 - npm
 - Internet access (the tests run against the live public site)
 
@@ -117,8 +117,9 @@ There is **no XPath** anywhere in the project.
 
 **Flakiness handled at the source.** Each one is explained in a code comment:
 - **Ads.** Google ads and "vignette" pop-ups are blocked at the network layer.
-- **Late jQuery handlers.** Some buttons only work once jQuery has bound their handlers, so the page objects wait for `load` before clicking them.
-- **Flash message.** The order message "Your order has been placed successfully!" shows for only a few milliseconds before the redirect. The test holds the payment request with `page.route` until the message has been checked, then lets it through.
+- **Late jQuery handlers.** Some buttons only work once jQuery has bound their handlers, so the page objects wait for `load` before clicking them (product list, cart, payment form).
+- **Flash message.** The order message "Your order has been placed successfully!" shows for only a few milliseconds before the redirect. A normal `expect` cannot see it, because Playwright pauses DOM queries while a navigation is pending. The test adds its own `submit` listener on `document`: the event reaches `document` only after the site's jQuery handler has run, so the listener records exactly what the user sees and reports it back through `exposeBinding`. An earlier version held the payment request with `page.route`; it turned out to block the very navigation Playwright was waiting for and was flaky, so it was replaced.
+- **Unstable demo server.** The site sometimes answers 503, "queue full" or Cloudflare 520. API calls used for test data retry on 5xx (never on 4xx), and account cleanup after a test never fails the test: a cleanup problem is attached to the report as a `cleanup-warning` annotation instead.
 
 ## 7. Reporting
 
@@ -148,10 +149,11 @@ A report from a full local run is committed in [`reports/`](reports/):
 
 ## 8. CI pipeline
 
-`.github/workflows/playwright.yml` runs:
-- on every push and pull request to `main`
-- nightly at 01:00 UTC (08:00 Vietnam time), because the site under test can change without any commit here
-- manually, with an optional `grep` filter (for example `@smoke`)
+`.github/workflows/playwright.yml` is triggered **manually** (Actions → E2E Tests → Run workflow), with an optional `grep` filter such as `@smoke`.
+
+> **Why not on every push?** The first CI run ([run 45969726523](https://github.com/huynq00/automation-test-assignment/actions/runs/45969726523)) failed all 16 tests. The setup steps (install, type check, browser install) all passed. The Playwright trace shows every request to the site answered with **HTTP 403 from `server: cloudflare`**, and the failure screenshots are blank pages. automationexercise.com blocks GitHub-hosted runner IPs as bots. A red ❌ on every push would only report that block, so the automatic triggers were removed.
+>
+> To run it in CI for real, use a **self-hosted runner** (`runs-on: self-hosted`) on a machine whose IP the site accepts, or point `BASE_URL` at an environment that allows CI traffic. Once that is in place, re-enable `push`, `pull_request` and a nightly `schedule`.
 
 Steps: `npm ci` → type check → install Chromium → run tests → write a pass/fail/flaky/duration table to the job summary → upload the HTML report (always) and the traces/videos (on failure) as artifacts.
 

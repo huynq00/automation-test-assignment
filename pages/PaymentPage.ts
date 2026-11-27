@@ -1,5 +1,11 @@
 import type { Locator, Page } from '@playwright/test';
 import type { PaymentCard } from '../test-data/types';
+
+/** State of the success flash message, captured at the moment the form is submitted. */
+export interface FlashMessageSnapshot {
+  visible: boolean;
+  text: string;
+}
 import { BasePage } from './BasePage';
 
 /** /payment — card form, then /payment_done/{amount} with the confirmation. */
@@ -13,8 +19,6 @@ export class PaymentPage extends BasePage {
   readonly expiryMonthInput: Locator;
   readonly expiryYearInput: Locator;
   readonly payButton: Locator;
-  /** Flash message shown for a split second between submit and redirect. */
-  readonly orderSuccessFlashMessage: Locator;
 
   // Confirmation (after redirect to /payment_done/...)
   readonly orderPlacedHeading: Locator;
@@ -31,7 +35,6 @@ export class PaymentPage extends BasePage {
     this.expiryMonthInput = page.getByTestId('expiry-month');
     this.expiryYearInput = page.getByTestId('expiry-year');
     this.payButton = page.getByTestId('pay-button');
-    this.orderSuccessFlashMessage = page.locator('#success_message');
 
     this.orderPlacedHeading = page.getByTestId('order-placed');
     this.orderConfirmedMessage = page.getByText('Congratulations! Your order has been confirmed!');
@@ -45,6 +48,7 @@ export class PaymentPage extends BasePage {
   }
 
   async fillCard(card: PaymentCard): Promise<void> {
+    await this.waitForPageReady();
     await this.nameOnCardInput.fill(card.nameOnCard);
     await this.cardNumberInput.fill(card.cardNumber);
     await this.cvcInput.fill(card.cvc);
@@ -53,33 +57,47 @@ export class PaymentPage extends BasePage {
   }
 
   /**
-   * Same as payWith(), but HOLDS the payment POST request until the caller
-   * calls the returned `release()`.
+   * Pays like payWith(), and also returns the state of the flash message
+   * "Your order has been placed successfully!" AT THE MOMENT OF SUBMIT.
    *
-   * Why: the site un-hides "Your order has been placed successfully!" in the
-   * form's submit handler and the browser navigates away immediately after,
-   * so the message lives for only a few milliseconds. Holding the request at
-   * the network layer freezes the page in that state, letting us assert the
-   * message deterministically instead of racing the redirect.
+   * Why this is needed: the site's inline jQuery submit handler un-hides
+   * `#success_message`, and the browser navigates to /payment_done right after,
+   * so the message exists for only a few milliseconds. A normal `expect` cannot
+   * see it, because Playwright pauses DOM queries while a navigation is pending.
+   * (An earlier version held the POST request with page.route — that blocked
+   * the very navigation Playwright was waiting for, and was flaky.)
+   *
+   * How: we add our own `submit` listener on `document`. The submit event
+   * reaches `document` (bubbling) only AFTER the form's own jQuery handler has
+   * run, so the listener reads exactly what the user would see, and reports it
+   * back through `exposeBinding`. The order is placed normally.
    */
-  async payWithHeldSubmission(card: PaymentCard): Promise<() => Promise<void>> {
-    let releaseRequest!: () => void;
-    const gate = new Promise<void>((resolve) => (releaseRequest = resolve));
-
-    await this.page.route('**/payment', async (route) => {
-      if (route.request().method() === 'POST') await gate;
-      await route.continue();
-    });
+  async payAndCaptureFlashMessage(card: PaymentCard): Promise<FlashMessageSnapshot> {
     await this.fillCard(card);
-    // Not awaited on purpose: click() waits for the navigation it triggers,
-    // and that navigation is exactly what we are holding back.
-    const clickDone = this.payButton.click();
 
-    return async () => {
-      releaseRequest();
-      await clickDone;
-      await this.page.waitForURL(/\/payment_done\//);
-      await this.page.unroute('**/payment');
-    };
+    let report!: (snapshot: FlashMessageSnapshot) => void;
+    const captured = new Promise<FlashMessageSnapshot>((resolve) => (report = resolve));
+    await this.page.exposeBinding('__reportFlashMessage', (_source, snapshot: FlashMessageSnapshot) =>
+      report(snapshot),
+    );
+    await this.page.evaluate(() => {
+      document.addEventListener('submit', () => {
+        const el = document.querySelector<HTMLElement>('#success_message');
+        (window as unknown as { __reportFlashMessage: (s: unknown) => void }).__reportFlashMessage({
+          visible: !!el && getComputedStyle(el).display !== 'none',
+          text: el?.innerText.trim() ?? '',
+        });
+      });
+    });
+
+    await this.payButton.click();
+    return withTimeout(captured, 10_000, 'submit listener never reported the flash message');
   }
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error(message)), ms)),
+  ]);
 }
