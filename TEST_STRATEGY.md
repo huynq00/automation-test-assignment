@@ -125,7 +125,7 @@ TASK 2 says "login with the account just created". It is covered twice, on purpo
 | R8 | **Rate limiting or bot protection** under heavy parallel runs | Low | High | Workers are capped (3 locally, 2 in CI); API setup reduces UI traffic |
 | R9 | **Test data drift**: product names or prices change | Low | Medium | The listing is asserted against `products.json` first, so the failure points at the data |
 | R10 | **False confidence**: a test passes but checks too little, or a known-bug test passes for the wrong reason | Medium | High | Assertions on URL, text and data; negative tests also check that the user is *not* logged in; API cross-check. `test.fail()` makes an unexpected pass red: this caught a test-side race in TC-19 during development |
-| R11 | **CI blocked by bot protection**: Cloudflare blocks GitHub-hosted runner IPs, either with HTTP 403 or with a "One moment, please..." challenge page, so all tests fail in GitHub Actions regardless of code | Certain (on GitHub-hosted runners) | High | Proven with trace evidence in runs 45969726523 (403) and 45982554686 (challenge page). Automatic CI triggers removed to avoid a misleading red status; pipeline kept for manual / self-hosted use (README §8). Bypassing the bot protection is deliberately out of scope |
+| R11 | **CI intermittently blocked by bot protection**: Cloudflare sometimes blocks GitHub-hosted runner IPs, either with HTTP 403 or with a "One moment, please..." challenge page; then all tests fail in GitHub Actions regardless of code | Medium (2 of 3 runs blocked) | High | Evidence: runs 45969726523 (403) and 45982554686 (challenge page) were blocked; run 46092979085 passed 28/28 on the current code. Automatic CI triggers removed to avoid a misleading red status; pipeline kept for manual / self-hosted use (README §8). Bypassing the bot protection is deliberately out of scope |
 | R12 | **Code-level mistakes** (missing `await`, leftover `test.only`, hard waits) | Medium | High | ESLint with `no-floating-promises` and `eslint-plugin-playwright` rules, Prettier, type check; all run in CI |
 
 ## 6. Defects found
@@ -138,11 +138,11 @@ TASK 2 says "login with the account just created". It is covered twice, on purpo
 Other observations (not filed as bugs, but worth raising):
 - The API returns HTTP 200 for every outcome (R6), which breaks standard HTTP semantics.
 - The order confirmation message is unhidden by JavaScript just before navigation (R5), so a real user never sees it.
-- Availability: under moderate load the site returns 503, "queue full" or 520 pages (R7), and it blocks datacenter IPs (R11).
+- Availability: under moderate load the site returns 503, "queue full" or 520 pages (R7), and it sometimes blocks datacenter IPs (R11).
 
 ## 7. Improvements with more time
 
-1. **Make CI run for real:** self-hosted runner or an environment that allows CI traffic, then re-enable push / PR / nightly triggers (R11). Run Chromium on PRs and all three browsers nightly.
+1. **Make CI reliable:** self-hosted runner or an environment that allows CI traffic, then re-enable push / PR / nightly triggers (R11). Run Chromium on PRs and all three browsers nightly.
 2. **Authenticated state reuse:** log in once per worker with `storageState` for tests where login is a precondition, not the feature under test (TC-11, TC-22). This saves about 4 s per test.
 3. **Mobile:** add a `Pixel 7` / `iPhone 14` project for the smoke tests.
 4. **Publish the HTML report** to GitHub Pages from CI, and post a summary comment on PRs.

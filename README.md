@@ -9,7 +9,7 @@ End-to-end tests for [automationexercise.com](https://automationexercise.com), w
 | **Stability** | Full suite run 3× back to back (`--repeat-each=3`): 84 / 84 passed, 0 flaky (2026-11-28) |
 | **Bugs found** | 2: [BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) (password echoed into HTML), [BUG-AE-02](docs/bugs/BUG-AE-02-cart-accepts-zero-and-negative-quantity.md) (cart accepts quantity 0 / -1, negative totals) |
 | **Code quality** | TypeScript strict, ESLint (`typescript-eslint` + `eslint-plugin-playwright`), Prettier. All three run in CI |
-| **CI** | Pipeline included, but **it cannot pass on GitHub-hosted runners**: the site's Cloudflare bot protection blocks them (HTTP 403 or a "One moment, please..." challenge page). Manual trigger only. Details and evidence in [§8](#8-ci-pipeline) |
+| **CI** | ✅ Latest run: [28 / 28 passed](https://github.com/huynq00/automation-test-assignment/actions/runs/46092979085) (type check, lint, format check, tests). Manual trigger only, because the site's Cloudflare bot protection **intermittently** blocks GitHub-hosted runners (HTTP 403 or a "One moment, please..." challenge page). Details and evidence in [§8](#8-ci-pipeline) |
 | **Strategy** | [TEST_STRATEGY.md](TEST_STRATEGY.md) |
 
 ---
@@ -170,16 +170,17 @@ A report from a full local run is committed in [`reports/`](reports/):
 
 `.github/workflows/playwright.yml` is triggered **manually** (Actions → E2E Tests → Run workflow), with an optional `grep` filter such as `@smoke`.
 
-> ⚠️ **Known limitation: CI cannot pass on GitHub-hosted runners.** automationexercise.com is protected by Cloudflare, which treats GitHub's datacenter IPs as bots. No test ever reaches the real site, so the result says nothing about the test code. The same suite passes locally (see [Execution Report](#execution-report)).
+> ⚠️ **Known limitation: CI results on GitHub-hosted runners depend on Cloudflare.** automationexercise.com is protected by Cloudflare, which sometimes treats GitHub's datacenter IPs as bots. When that happens, no test reaches the real site and every test fails, so the result says nothing about the test code. When the runner is let through, the suite passes.
 >
 > | Run | Setup steps | Tests | What the site returned |
 > |---|---|---|---|
 > | [45969726523](https://github.com/huynq00/automation-test-assignment/actions/runs/45969726523) (push) | ✅ | ❌ 16/16 | **HTTP 403** from `server: cloudflare`; blank pages in the failure screenshots |
 > | [45982554686](https://github.com/huynq00/automation-test-assignment/actions/runs/45982554686) (manual) | ✅ | ❌ 16/16 | **Bot challenge page** titled *"One moment, please..."* (HTML instead of JSON from the API, no site content in the UI) |
+> | [46092979085](https://github.com/huynq00/automation-test-assignment/actions/runs/46092979085) (manual, current code) | ✅ incl. lint + format | ✅ **28/28** | Normal site responses: the runner was not blocked |
 >
-> Because of this, the automatic `push` / `pull_request` / nightly triggers were removed: a red ❌ on every push would only report the block. The workflow is kept so the pipeline design can be reviewed and reused. The tests deliberately do **not** try to bypass the bot protection.
+> Because the block is unpredictable, the automatic `push` / `pull_request` / nightly triggers were removed: a red ❌ caused by the block would only report Cloudflare, not the tests. The workflow is kept so the pipeline design can be reviewed and reused. The tests deliberately do **not** try to bypass the bot protection.
 >
-> To run it in CI for real, use a **self-hosted runner** (`runs-on: self-hosted`) on a machine whose IP the site accepts, or point `BASE_URL` at an environment that allows CI traffic. Once that is in place, re-enable `push`, `pull_request` and a nightly `schedule`.
+> To make CI reliable, use a **self-hosted runner** (`runs-on: self-hosted`) on a machine whose IP the site accepts, or point `BASE_URL` at an environment that allows CI traffic. Once that is in place, re-enable `push`, `pull_request` and a nightly `schedule`.
 
 Steps: `npm ci` → type check → lint → format check → install Chromium → run tests → write a pass/fail/flaky/duration table to the job summary → upload the HTML report (always) and the traces/videos (on failure) as artifacts.
 
