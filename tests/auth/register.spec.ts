@@ -120,4 +120,26 @@ test.describe('Register User', { tag: '@auth' }, () => {
       await expect(loginPage.signupHeading).toBeVisible();
     });
   }
+
+  test(
+    'TC-32 signup with an existing email in different letter case is rejected as a duplicate',
+    {
+      tag: '@negative',
+      annotation: {
+        type: 'known-bug',
+        description: 'BUG-AE-03: the duplicate-email check is case-sensitive, so one mailbox can own two accounts.',
+      },
+    },
+    async ({ loginPage, registeredUser }) => {
+      await loginPage.open();
+      await loginPage.startSignup('Same Mailbox', registeredUser.email.toUpperCase());
+      // Precondition before test.fail(): the signup request got a real page back.
+      await expect(loginPage.header.root).toBeVisible();
+
+      test.fail();
+      // Expected: the same "already exist" error as TC-02 (step 2 is never reached,
+      // so no second account is created by this test).
+      await expect(loginPage.signupErrorMessage).toBeVisible({ timeout: 3_000 });
+    },
+  );
 });

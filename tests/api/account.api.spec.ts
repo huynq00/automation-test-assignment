@@ -27,4 +27,43 @@ test.describe('Account API', { tag: '@api' }, () => {
       responseCode: 404,
     });
   });
+
+  /**
+   * Negative API contract, as documented on https://automationexercise.com/api_list
+   * (API 8 and API 9). Equivalence classes of a bad request: missing parameters,
+   * unsupported HTTP method, duplicate resource.
+   */
+  const missingParameterCases: { title: string; form: Record<string, string> }[] = [
+    { title: 'without email', form: { password: 'any-password' } },
+    { title: 'without any parameter', form: {} },
+  ];
+
+  for (const { title, form } of missingParameterCases) {
+    test(`TC-24 verifyLogin ${title} returns 400`, { tag: '@negative' }, async ({ api }) => {
+      expect(await api.call('POST', '/api/verifyLogin', form)).toEqual({
+        responseCode: 400,
+        message: 'Bad request, email or password parameter is missing in POST request.',
+      });
+    });
+  }
+
+  for (const method of ['GET', 'DELETE'] as const) {
+    test(`TC-25 verifyLogin with unsupported method ${method} returns 405`, { tag: '@negative' }, async ({ api }) => {
+      expect(await api.call(method, '/api/verifyLogin')).toEqual({
+        responseCode: 405,
+        message: 'This request method is not supported.',
+      });
+    });
+  }
+
+  test(
+    'TC-26 createAccount with an existing email returns 400',
+    { tag: '@negative' },
+    async ({ api, registeredUser }) => {
+      expect(await api.createAccountRequest(registeredUser)).toEqual({
+        responseCode: 400,
+        message: 'Email already exists!',
+      });
+    },
+  );
 });

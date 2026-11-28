@@ -4,10 +4,10 @@ End-to-end tests for [automationexercise.com](https://automationexercise.com), w
 
 | | |
 |---|---|
-| **Tests** | 28 on Chromium (25 UI + 3 API), covering all 5 required tasks plus negative, boundary, journey and security cases. 84 with `ALL_BROWSERS=1` (Chromium, Firefox, WebKit) |
-| **Last local run** | 28 / 28 passed in ~71 s (3 workers, Chromium, 2026-11-28). See [Execution Report](#execution-report) |
-| **Stability** | Full suite run 3× back to back (`--repeat-each=3`): 84 / 84 passed, 0 flaky (2026-11-28) |
-| **Bugs found** | 2: [BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) (password echoed into HTML), [BUG-AE-02](docs/bugs/BUG-AE-02-cart-accepts-zero-and-negative-quantity.md) (cart accepts quantity 0 / -1, negative totals) |
+| **Tests** | 46 on Chromium (38 UI + 8 API), covering all 5 required tasks plus negative, validation, boundary, decision-table, journey and security cases. 138 with `ALL_BROWSERS=1` (Chromium, Firefox, WebKit) |
+| **Last local run** | 46 / 46 passed in ~116 s (3 workers, Chromium, 2026-11-28). See [Execution Report](#execution-report) |
+| **Stability** | Full suite run 3× back to back (`--repeat-each=3`): 138 / 138 passed, 0 flaky (2026-11-28) |
+| **Bugs found** | 6, each with a report in [`docs/bugs/`](docs/bugs/) and a test that reproduces it: [01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) password echoed into HTML · [02](docs/bugs/BUG-AE-02-cart-accepts-zero-and-negative-quantity.md) cart accepts quantity 0 / -1 · [03](docs/bugs/BUG-AE-03-email-case-sensitive.md) emails are case-sensitive · [04](docs/bugs/BUG-AE-04-protected-pages-accessible-to-guests.md) checkout/account pages open to guests · [05](docs/bugs/BUG-AE-05-empty-order-can-be-placed.md) empty order can reach "Place Order" · [06](docs/bugs/BUG-AE-06-session-cookie-not-secure.md) session cookie not `Secure` |
 | **Code quality** | TypeScript strict, ESLint (`typescript-eslint` + `eslint-plugin-playwright`), Prettier. All three run in CI |
 | **CI** | ✅ Latest run: [28 / 28 passed](https://github.com/huynq00/automation-test-assignment/actions/runs/46092979085) (type check, lint, format check, tests). Manual trigger only, because the site's Cloudflare bot protection **intermittently** blocks GitHub-hosted runners (HTTP 403 or a "One moment, please..." challenge page). Details and evidence in [§8](#8-ci-pipeline) |
 | **Strategy** | [TEST_STRATEGY.md](TEST_STRATEGY.md) |
@@ -83,7 +83,7 @@ automation-test-assignment/
 ├── reports/                           # Committed execution report (HTML + screenshots + JUnit)
 ├── test-data/                         # Static data (products, payment card) + TS types
 ├── tests/                             # Specs, grouped by feature
-│   ├── api/account.api.spec.ts
+│   ├── api/account.api.spec.ts        # positive + negative API contract (400, 405, duplicate)
 │   ├── auth/register.spec.ts          # TASK 1 + signup validation
 │   ├── auth/login.spec.ts             # TASK 2 + register→logout→login journey
 │   ├── auth/login-negative.spec.ts    # TASK 5
@@ -92,6 +92,10 @@ automation-test-assignment/
 │   ├── cart/cart-management.spec.ts   # remove products, empty cart
 │   ├── cart/quantity-boundary.spec.ts # boundary value analysis on quantity
 │   ├── checkout/checkout.spec.ts      # TASK 4
+│   ├── checkout/checkout-preconditions.spec.ts # decision table: logged in × cart empty
+│   ├── checkout/payment-validation.spec.ts     # required card fields (EP)
+│   ├── security/access-control.spec.ts         # guest access to protected pages
+│   ├── security/session-cookie.spec.ts         # HttpOnly / Secure flags
 │   └── security/xss.spec.ts           # stored-XSS check on the user name
 ├── utils/
 │   ├── ad-blocker.ts                  # Blocks Google ad domains (main flakiness source)
@@ -131,7 +135,7 @@ There is **no XPath** anywhere in the project.
 - Where the UI could lie, the API is used as a second source of truth: after a UI registration or deletion, `verifyLogin` confirms the backend state.
 - Browser-native validation (no error text in the DOM) is asserted through the input's `ValidityState` (`valueMissing`, `typeMismatch`).
 
-**Known bugs are tracked, not skipped.** Tests for open defects (TC-16, TC-19) are marked `test.fail()` with a `known-bug` annotation. The suite stays green while the bug exists; if the bug is fixed, or the test stops reproducing it for another reason, Playwright reports "expected to fail, but passed" and the run turns red.
+**Known bugs are tracked, not skipped.** Tests for open defects (TC-16, 19, 27, 29, 31, 32, 35) are marked `test.fail()` with a `known-bug` annotation. The suite stays green while the bug exists; if the bug is fixed, or the test stops reproducing it for another reason, Playwright reports "expected to fail, but passed" and the run turns red. `test.fail()` is called only **after** the test's preconditions are asserted (real page served, user logged in, error shown…), so an outage or an unrelated failure still turns the run red instead of being counted as the known bug.
 
 **Flakiness handled at the source.** Each one is explained in a code comment:
 - **Ads.** Google ads and "vignette" pop-ups are blocked at the network layer.
@@ -164,7 +168,7 @@ A report from a full local run is committed in [`reports/`](reports/):
 
 ![Checkout steps](reports/report-checkout-steps.png)
 
-> **About TC-16 and TC-19.** They are marked `test.fail()` because they reproduce open defects ([BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md), [BUG-AE-02](docs/bugs/BUG-AE-02-cart-accepts-zero-and-negative-quantity.md)). Playwright counts an *expected* failure as passed. Once the site fixes a bug, the test turns red to remind us to remove the marker.
+> **About the known-bug tests** (TC-16, 19, 27, 29, 31, 32, 35). They are marked `test.fail()` because they reproduce open defects BUG-AE-01 to 06 (see [`docs/bugs/`](docs/bugs/)). Playwright counts an *expected* failure as passed. Each one was checked to fail exactly on its bug assertion (for example `Expected: /login/, Received: /checkout`). Once the site fixes a bug, the test turns red to remind us to remove the marker.
 
 ## 8. CI pipeline
 
@@ -209,5 +213,18 @@ Steps: `npm ci` → type check → lint → format check → install Chromium �
 | TC-21 | Task 2 | Register via UI → logout → log back in with the same account | journey |
 | TC-22 | Account | Delete account via UI → old credentials rejected (UI + API) | |
 | TC-23 | Security | HTML in the user name is rendered as text, not executed (stored XSS) | security |
+| TC-24 | API | verifyLogin without email / without any parameter → 400 (×2) | api, negative |
+| TC-25 | API | verifyLogin with GET / DELETE → 405 (×2) | api, negative |
+| TC-26 | API | createAccount with an existing email → 400 | api, negative |
+| TC-27 | Security | Guest opening `/checkout`, `/payment`, `/payment_done/500`, `/delete_account` is sent to login (**BUG-AE-04**, `test.fail`, ×4) | security, negative |
+| TC-28 | Security | Session cookie is `HttpOnly` | security |
+| TC-29 | Security | Session cookie is `Secure` (**BUG-AE-06**, `test.fail`) | security |
+| TC-30 | Task 2 | Email with surrounding spaces is trimmed, login succeeds | |
+| TC-31 | Task 2 | Email in upper case is accepted for login (**BUG-AE-03**, `test.fail`) | |
+| TC-32 | Task 1 | Same email in different letter case is rejected as a duplicate (**BUG-AE-03**, `test.fail`) | negative |
+| TC-33 | Checkout | Decision table R1: guest + empty cart → no checkout | checkout, negative |
+| TC-34 | Checkout | Decision table R3: logged in + empty cart → no Proceed button | checkout, negative |
+| TC-35 | Checkout | Decision table R3: `/checkout` with empty cart must not offer Place Order (**BUG-AE-05**, `test.fail`) | checkout, negative |
+| TC-36 | Checkout | Payment blocked for each empty required card field (5 classes, one step each) | checkout, negative |
 
 Covered and not-covered areas, risks and next steps are in [TEST_STRATEGY.md](TEST_STRATEGY.md).

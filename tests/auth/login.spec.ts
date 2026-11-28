@@ -84,4 +84,42 @@ test.describe('Login User', { tag: '@auth' }, () => {
       });
     },
   );
+
+  /**
+   * Equivalence classes of a VALID email that is typed differently from how it
+   * was registered. The mailbox is the same, so login should succeed.
+   */
+  test('TC-30 email with surrounding spaces is trimmed and login succeeds', async ({
+    page,
+    loginPage,
+    registeredUser,
+  }) => {
+    await loginPage.open();
+    await loginPage.login(`  ${registeredUser.email}  `, registeredUser.password);
+
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(loginPage.header.loggedInUsername).toHaveText(registeredUser.name);
+  });
+
+  test(
+    'TC-31 email in upper case is accepted for login',
+    {
+      annotation: {
+        type: 'known-bug',
+        description:
+          'BUG-AE-03: emails are compared case-sensitively. Login with QA@EXAMPLE.COM fails for an account ' +
+          'registered as qa@example.com, while the same mailbox can be registered twice in different cases.',
+      },
+    },
+    async ({ page, loginPage, registeredUser }) => {
+      await loginPage.open();
+      await loginPage.login(registeredUser.email.toUpperCase(), registeredUser.password);
+      // Precondition before test.fail(): the site answered the login request with a real page.
+      await expect(loginPage.header.root).toBeVisible();
+
+      test.fail();
+      await expect(page).toHaveURL((url) => url.pathname === '/', { timeout: 3_000 });
+      await expect(loginPage.header.loggedInUsername).toHaveText(registeredUser.name, { timeout: 3_000 });
+    },
+  );
 });

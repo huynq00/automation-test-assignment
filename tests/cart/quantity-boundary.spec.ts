@@ -49,12 +49,14 @@ test.describe('Cart quantity boundaries', { tag: ['@cart', '@boundary'] }, () =>
         },
       },
       async ({ productDetailPage, cartPage }) => {
-        test.fail();
-
         await productDetailPage.openProduct(product.id);
         await productDetailPage.addToCartWithQuantity(quantity);
         await cartPage.open();
+        // Precondition, checked BEFORE test.fail(): the add-to-cart call completed
+        // (modal awaited above) and the real cart page was served.
+        await expect(cartPage.cartTable.or(cartPage.emptyCartMessage).first()).toBeVisible();
 
+        test.fail();
         // Expected: nothing was added, so the cart is still empty.
         await expect(cartPage.rows).toHaveCount(0, { timeout: 3_000 });
         await expect(cartPage.emptyCartMessage).toBeVisible({ timeout: 3_000 });

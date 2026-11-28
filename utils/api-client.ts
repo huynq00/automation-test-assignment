@@ -1,7 +1,9 @@
 import { expect, type APIRequestContext } from '@playwright/test';
 import type { User } from '../test-data/types';
 
-interface ApiResponseBody {
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+export interface ApiResponseBody {
   responseCode: number;
   message: string;
 }
@@ -21,7 +23,16 @@ export class AutomationExerciseApi {
   constructor(private readonly request: APIRequestContext) {}
 
   async createAccount(user: User): Promise<void> {
-    const body = await this.send('POST', '/api/createAccount', {
+    const body = await this.createAccountRequest(user);
+    expect(body, `createAccount failed for ${user.email}`).toEqual({
+      responseCode: 201,
+      message: 'User created!',
+    });
+  }
+
+  /** Raw createAccount call: returns the body without asserting (for negative tests). */
+  async createAccountRequest(user: User): Promise<ApiResponseBody> {
+    return this.send('POST', '/api/createAccount', {
       name: user.name,
       email: user.email,
       password: user.password,
@@ -39,10 +50,6 @@ export class AutomationExerciseApi {
       state: user.state,
       city: user.city,
       mobile_number: user.mobileNumber,
-    });
-    expect(body, `createAccount failed for ${user.email}`).toEqual({
-      responseCode: 201,
-      message: 'User created!',
     });
   }
 
@@ -74,6 +81,14 @@ export class AutomationExerciseApi {
   }
 
   /**
+   * Low-level call for negative API tests: any method, any (or no) parameters.
+   * Same retry policy as the typed helpers above.
+   */
+  async call(method: HttpMethod, path: string, form?: Record<string, string>): Promise<ApiResponseBody> {
+    return this.send(method, path, form);
+  }
+
+  /**
    * Sends a form request and parses the JSON body.
    *
    * The public demo site intermittently answers 5xx (mostly 503) with an HTML
@@ -84,9 +99,9 @@ export class AutomationExerciseApi {
    *  - 4xx (e.g. 403 from Cloudflare bot protection) -> no point retrying
    */
   private async send(
-    method: 'POST' | 'DELETE',
+    method: HttpMethod,
     path: string,
-    form: Record<string, string>,
+    form?: Record<string, string>,
     attempts = 3,
   ): Promise<ApiResponseBody> {
     let lastProblem = '';

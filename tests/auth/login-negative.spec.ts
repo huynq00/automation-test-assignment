@@ -70,13 +70,15 @@ test.describe('Login User - negative', { tag: ['@auth', '@negative'] }, () => {
       },
     },
     async ({ loginPage, registeredUser }) => {
-      test.fail();
       const wrongPassword = `${registeredUser.password}-wrong`;
 
       await loginPage.open();
       await loginPage.login(registeredUser.email, wrongPassword);
+      // Precondition, checked BEFORE test.fail(): the login was really rejected.
+      // If the site is down, this fails visibly instead of counting as the known bug.
       await expect(loginPage.loginErrorMessage).toBeVisible();
 
+      test.fail();
       expect(await loginPage.page.content()).not.toContain(wrongPassword);
     },
   );

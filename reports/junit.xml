@@ -1,26 +1,36 @@
-<testsuites id="" name="" tests="28" failures="0" skipped="0" errors="0" time="70.710306">
-<testsuite name="api/account.api.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="3" failures="0" skipped="0" time="20.441" errors="0">
-<testcase name="Account API › TC-13 verifyLogin accepts valid credentials" classname="api/account.api.spec.ts" time="6.733">
+<testsuites id="" name="" tests="46" failures="0" skipped="0" errors="0" time="116.25585399999999">
+<testsuite name="api/account.api.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="8" failures="0" skipped="0" time="50.747" errors="0">
+<testcase name="Account API › TC-13 verifyLogin accepts valid credentials" classname="api/account.api.spec.ts" time="6.645">
 </testcase>
-<testcase name="Account API › TC-14 verifyLogin rejects a wrong password" classname="api/account.api.spec.ts" time="6.71">
+<testcase name="Account API › TC-14 verifyLogin rejects a wrong password" classname="api/account.api.spec.ts" time="6.643">
 </testcase>
-<testcase name="Account API › TC-15 deleted account can no longer log in" classname="api/account.api.spec.ts" time="6.998">
+<testcase name="Account API › TC-15 deleted account can no longer log in" classname="api/account.api.spec.ts" time="6.907">
+</testcase>
+<testcase name="Account API › TC-24 verifyLogin without email returns 400" classname="api/account.api.spec.ts" time="5.93">
+</testcase>
+<testcase name="Account API › TC-24 verifyLogin without any parameter returns 400" classname="api/account.api.spec.ts" time="5.929">
+</testcase>
+<testcase name="Account API › TC-25 verifyLogin with unsupported method GET returns 405" classname="api/account.api.spec.ts" time="5.952">
+</testcase>
+<testcase name="Account API › TC-25 verifyLogin with unsupported method DELETE returns 405" classname="api/account.api.spec.ts" time="6.019">
+</testcase>
+<testcase name="Account API › TC-26 createAccount with an existing email returns 400" classname="api/account.api.spec.ts" time="6.722">
 </testcase>
 </testsuite>
-<testsuite name="auth/delete-account.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="1" failures="0" skipped="0" time="13.886" errors="0">
-<testcase name="Delete account › TC-22 logged-in user can delete the account and can no longer log in" classname="auth/delete-account.spec.ts" time="13.886">
+<testsuite name="auth/delete-account.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="1" failures="0" skipped="0" time="13.871" errors="0">
+<testcase name="Delete account › TC-22 logged-in user can delete the account and can no longer log in" classname="auth/delete-account.spec.ts" time="13.871">
 </testcase>
 </testsuite>
-<testsuite name="auth/login-negative.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="5" failures="0" skipped="0" time="38.813" errors="0">
-<testcase name="Login User - negative › TC-04 login with wrong password shows an error" classname="auth/login-negative.spec.ts" time="9.879">
+<testsuite name="auth/login-negative.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="5" failures="0" skipped="0" time="39.829" errors="0">
+<testcase name="Login User - negative › TC-04 login with wrong password shows an error" classname="auth/login-negative.spec.ts" time="9.588">
 </testcase>
-<testcase name="Login User - negative › TC-05 unregistered email shows an error" classname="auth/login-negative.spec.ts" time="9.676">
+<testcase name="Login User - negative › TC-05 unregistered email shows an error" classname="auth/login-negative.spec.ts" time="9.241">
 </testcase>
-<testcase name="Login User - negative › TC-06 correct password but wrong letter case shows an error" classname="auth/login-negative.spec.ts" time="8.561">
+<testcase name="Login User - negative › TC-06 correct password but wrong letter case shows an error" classname="auth/login-negative.spec.ts" time="9.407">
 </testcase>
-<testcase name="Login User - negative › TC-07 empty fields are blocked by HTML5 validation" classname="auth/login-negative.spec.ts" time="1.864">
+<testcase name="Login User - negative › TC-07 empty fields are blocked by HTML5 validation" classname="auth/login-negative.spec.ts" time="1.954">
 </testcase>
-<testcase name="Login User - negative › TC-16 wrong password is not echoed back into the page HTML" classname="auth/login-negative.spec.ts" time="8.833">
+<testcase name="Login User - negative › TC-16 wrong password is not echoed back into the page HTML" classname="auth/login-negative.spec.ts" time="9.639">
 <properties>
 <property name="known-bug" value="BUG-AE-01: after a failed login the server re-renders the submitted password in value=&quot;...&quot; of the password input (visible in page source / cached HTML). Marked test.fail() so the suite stays green; it will turn red once the bug is fixed, reminding us to remove the marker.">
 </property>
@@ -34,44 +44,72 @@
 </system-out>
 </testcase>
 </testsuite>
-<testsuite name="auth/login.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="2" failures="0" skipped="0" time="31.061" errors="0">
-<testcase name="Login User › TC-03 registered user can log in and log out" classname="auth/login.spec.ts" time="13.697">
+<testsuite name="auth/login.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="4" failures="0" skipped="0" time="49.581" errors="0">
+<testcase name="Login User › TC-03 registered user can log in and log out" classname="auth/login.spec.ts" time="13.219">
 </testcase>
-<testcase name="Login User › TC-21 account registered through the UI can log out and log back in" classname="auth/login.spec.ts" time="17.364">
+<testcase name="Login User › TC-21 account registered through the UI can log out and log back in" classname="auth/login.spec.ts" time="14.214">
 </testcase>
-</testsuite>
-<testsuite name="auth/register.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="6" failures="0" skipped="0" time="31.034" errors="0">
-<testcase name="Register User › TC-01 new user can register, is logged in, then logs out" classname="auth/register.spec.ts" time="13.333">
+<testcase name="Login User › TC-30 email with surrounding spaces is trimmed and login succeeds" classname="auth/login.spec.ts" time="10.833">
 </testcase>
-<testcase name="Register User › TC-02 signup with an already registered email shows an error" classname="auth/register.spec.ts" time="9.019">
-</testcase>
-<testcase name="Register User › TC-20 signup is blocked for empty name" classname="auth/register.spec.ts" time="1.89">
-</testcase>
-<testcase name="Register User › TC-20 signup is blocked for empty email" classname="auth/register.spec.ts" time="1.925">
-</testcase>
-<testcase name="Register User › TC-20 signup is blocked for email without at-sign" classname="auth/register.spec.ts" time="2.423">
-</testcase>
-<testcase name="Register User › TC-20 signup is blocked for email without local part" classname="auth/register.spec.ts" time="2.444">
-</testcase>
-</testsuite>
-<testsuite name="cart/add-to-cart.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="3" failures="0" skipped="0" time="11.684" errors="0">
-<testcase name="Add Product To Cart › TC-08 two products added from listing appear in cart with correct name, price, quantity" classname="cart/add-to-cart.spec.ts" time="5.047">
-</testcase>
-<testcase name="Add Product To Cart › TC-09 quantity chosen on product detail page is reflected in cart and total" classname="cart/add-to-cart.spec.ts" time="3.656">
-</testcase>
-<testcase name="Add Product To Cart › TC-10 adding the same product twice increases quantity instead of duplicating the row" classname="cart/add-to-cart.spec.ts" time="2.981">
+<testcase name="Login User › TC-31 email in upper case is accepted for login" classname="auth/login.spec.ts" time="11.315">
+<properties>
+<property name="known-bug" value="BUG-AE-03: emails are compared case-sensitively. Login with QA@EXAMPLE.COM fails for an account registered as qa@example.com, while the same mailbox can be registered twice in different cases.">
+</property>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|auth-login-Login-User-TC-3-db451--case-is-accepted-for-login-chromium/error-context.md]]
+]]>
+</system-out>
 </testcase>
 </testsuite>
-<testsuite name="cart/cart-management.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="1" failures="0" skipped="0" time="5.199" errors="0">
-<testcase name="Cart management › TC-17 removing products updates the cart and shows the empty-cart message" classname="cart/cart-management.spec.ts" time="5.199">
+<testsuite name="auth/register.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="7" failures="0" skipped="0" time="41.582" errors="0">
+<testcase name="Register User › TC-01 new user can register, is logged in, then logs out" classname="auth/register.spec.ts" time="11.654">
+</testcase>
+<testcase name="Register User › TC-02 signup with an already registered email shows an error" classname="auth/register.spec.ts" time="8.644">
+</testcase>
+<testcase name="Register User › TC-20 signup is blocked for empty name" classname="auth/register.spec.ts" time="1.915">
+</testcase>
+<testcase name="Register User › TC-20 signup is blocked for empty email" classname="auth/register.spec.ts" time="1.918">
+</testcase>
+<testcase name="Register User › TC-20 signup is blocked for email without at-sign" classname="auth/register.spec.ts" time="2.496">
+</testcase>
+<testcase name="Register User › TC-20 signup is blocked for email without local part" classname="auth/register.spec.ts" time="2.442">
+</testcase>
+<testcase name="Register User › TC-32 signup with an existing email in different letter case is rejected as a duplicate" classname="auth/register.spec.ts" time="12.513">
+<properties>
+<property name="known-bug" value="BUG-AE-03: the duplicate-email check is case-sensitive, so one mailbox can own two accounts.">
+</property>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|auth-register-Register-Use-b8b3f--is-rejected-as-a-duplicate-chromium/error-context.md]]
+]]>
+</system-out>
 </testcase>
 </testsuite>
-<testsuite name="cart/quantity-boundary.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="4" failures="0" skipped="0" time="18.909" errors="0">
-<testcase name="Cart quantity boundaries › TC-18 valid quantity 1 is added with the correct total" classname="cart/quantity-boundary.spec.ts" time="3.647">
+<testsuite name="cart/add-to-cart.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="3" failures="0" skipped="0" time="11.324" errors="0">
+<testcase name="Add Product To Cart › TC-08 two products added from listing appear in cart with correct name, price, quantity" classname="cart/add-to-cart.spec.ts" time="3.471">
 </testcase>
-<testcase name="Cart quantity boundaries › TC-18 valid quantity 2 is added with the correct total" classname="cart/quantity-boundary.spec.ts" time="3.085">
+<testcase name="Add Product To Cart › TC-09 quantity chosen on product detail page is reflected in cart and total" classname="cart/add-to-cart.spec.ts" time="3.827">
 </testcase>
-<testcase name="Cart quantity boundaries › TC-19 invalid quantity 0 is rejected" classname="cart/quantity-boundary.spec.ts" time="5.887">
+<testcase name="Add Product To Cart › TC-10 adding the same product twice increases quantity instead of duplicating the row" classname="cart/add-to-cart.spec.ts" time="4.026">
+</testcase>
+</testsuite>
+<testsuite name="cart/cart-management.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="1" failures="0" skipped="0" time="4.286" errors="0">
+<testcase name="Cart management › TC-17 removing products updates the cart and shows the empty-cart message" classname="cart/cart-management.spec.ts" time="4.286">
+</testcase>
+</testsuite>
+<testsuite name="cart/quantity-boundary.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="4" failures="0" skipped="0" time="18.436" errors="0">
+<testcase name="Cart quantity boundaries › TC-18 valid quantity 1 is added with the correct total" classname="cart/quantity-boundary.spec.ts" time="2.57">
+</testcase>
+<testcase name="Cart quantity boundaries › TC-18 valid quantity 2 is added with the correct total" classname="cart/quantity-boundary.spec.ts" time="2.101">
+</testcase>
+<testcase name="Cart quantity boundaries › TC-19 invalid quantity 0 is rejected" classname="cart/quantity-boundary.spec.ts" time="6.95">
 <properties>
 <property name="known-bug" value="BUG-AE-02: quantity &lt;= 0 is accepted and added to the cart (0 gives a Rs. 0 line, -1 gives a negative total of Rs. -500).">
 </property>
@@ -84,7 +122,7 @@
 ]]>
 </system-out>
 </testcase>
-<testcase name="Cart quantity boundaries › TC-19 invalid quantity -1 is rejected" classname="cart/quantity-boundary.spec.ts" time="6.29">
+<testcase name="Cart quantity boundaries › TC-19 invalid quantity -1 is rejected" classname="cart/quantity-boundary.spec.ts" time="6.815">
 <properties>
 <property name="known-bug" value="BUG-AE-02: quantity &lt;= 0 is accepted and added to the cart (0 gives a Rs. 0 line, -1 gives a negative total of Rs. -500).">
 </property>
@@ -98,14 +136,108 @@
 </system-out>
 </testcase>
 </testsuite>
-<testsuite name="checkout/checkout.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="2" failures="0" skipped="0" time="19.969" errors="0">
-<testcase name="Checkout › TC-11 logged-in user places an order successfully" classname="checkout/checkout.spec.ts" time="16.212">
+<testsuite name="checkout/checkout-preconditions.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="3" failures="0" skipped="0" time="28.958" errors="0">
+<testcase name="Checkout preconditions (decision table) › TC-33 R1: guest with an empty cart cannot start checkout" classname="checkout/checkout-preconditions.spec.ts" time="2.457">
 </testcase>
-<testcase name="Checkout › TC-12 guest user is asked to register / login before checkout" classname="checkout/checkout.spec.ts" time="3.757">
+<testcase name="Checkout preconditions (decision table) › logged-in user with an empty cart › TC-34 R3: the cart page offers no way to checkout" classname="checkout/checkout-preconditions.spec.ts" time="11.434">
+</testcase>
+<testcase name="Checkout preconditions (decision table) › logged-in user with an empty cart › TC-35 R3: opening /checkout directly does not allow placing an empty order" classname="checkout/checkout-preconditions.spec.ts" time="15.067">
+<properties>
+<property name="known-bug" value="BUG-AE-05: /checkout with an empty cart shows &quot;Total Amount Rs. 0&quot; and an active &quot;Place Order&quot; link.">
+</property>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|checkout-checkout-precondi-33ddb-llow-placing-an-empty-order-chromium/error-context.md]]
+]]>
+</system-out>
 </testcase>
 </testsuite>
-<testsuite name="security/xss.spec.ts" timestamp="2026-11-28T01:19:09.867Z" hostname="chromium" tests="1" failures="0" skipped="0" time="9.857" errors="0">
-<testcase name="Security › TC-23 HTML in the user name is escaped, not executed" classname="security/xss.spec.ts" time="9.857">
+<testsuite name="checkout/checkout.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="2" failures="0" skipped="0" time="21.868" errors="0">
+<testcase name="Checkout › TC-11 logged-in user places an order successfully" classname="checkout/checkout.spec.ts" time="17.891">
+</testcase>
+<testcase name="Checkout › TC-12 guest user is asked to register / login before checkout" classname="checkout/checkout.spec.ts" time="3.977">
+</testcase>
+</testsuite>
+<testsuite name="checkout/payment-validation.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="1" failures="0" skipped="0" time="13.9" errors="0">
+<testcase name="Payment form validation › TC-36 payment is blocked when any required card field is empty" classname="checkout/payment-validation.spec.ts" time="13.9">
+</testcase>
+</testsuite>
+<testsuite name="security/access-control.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="4" failures="0" skipped="0" time="19.129" errors="0">
+<testcase name="Access control › TC-27 guest opening /checkout is redirected to login" classname="security/access-control.spec.ts" time="4.533">
+<properties>
+<property name="known-bug" value="BUG-AE-04: pages of the checkout and account flow have no server-side login check.">
+</property>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|security-access-control-Ac-4242e-kout-is-redirected-to-login-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="Access control › TC-27 guest opening /payment is redirected to login" classname="security/access-control.spec.ts" time="5.211">
+<properties>
+<property name="known-bug" value="BUG-AE-04: pages of the checkout and account flow have no server-side login check.">
+</property>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|security-access-control-Ac-39713-ment-is-redirected-to-login-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="Access control › TC-27 guest opening /payment_done/500 is redirected to login" classname="security/access-control.spec.ts" time="4.962">
+<properties>
+<property name="known-bug" value="BUG-AE-04: pages of the checkout and account flow have no server-side login check.">
+</property>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|security-access-control-Ac-e292e--500-is-redirected-to-login-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="Access control › TC-27 guest opening /delete_account is redirected to login" classname="security/access-control.spec.ts" time="4.423">
+<properties>
+<property name="known-bug" value="BUG-AE-04: pages of the checkout and account flow have no server-side login check.">
+</property>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|security-access-control-Ac-462ec-ount-is-redirected-to-login-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="security/session-cookie.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="2" failures="0" skipped="0" time="19.981" errors="0">
+<testcase name="Session cookie › TC-28 session cookie is HttpOnly" classname="security/session-cookie.spec.ts" time="10.01">
+</testcase>
+<testcase name="Session cookie › TC-29 session cookie is Secure on an HTTPS site" classname="security/session-cookie.spec.ts" time="9.971">
+<properties>
+<property name="known-bug" value="BUG-AE-06: the sessionid cookie is set without the Secure flag although the site is served over HTTPS.">
+</property>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|security-session-cookie-Se-11dac--is-Secure-on-an-HTTPS-site-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="security/xss.spec.ts" timestamp="2026-11-28T01:41:01.025Z" hostname="chromium" tests="1" failures="0" skipped="0" time="9.449" errors="0">
+<testcase name="Security › TC-23 HTML in the user name is escaped, not executed" classname="security/xss.spec.ts" time="9.449">
 </testcase>
 </testsuite>
 </testsuites>

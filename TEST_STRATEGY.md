@@ -5,7 +5,7 @@
 | **System under test** | https://automationexercise.com: a public demo e-commerce site, shared by all users, with no staging environment we control |
 | **Framework** | Playwright Test + TypeScript, Page Object Model, GitHub Actions |
 | **Time-box** | 48 hours (take-home) |
-| **Result** | 28 automated tests on Chromium (84 across Chromium, Firefox and WebKit). 28/28 passed; 84/84 passed, 0 flaky over 3 consecutive full runs; 2 defects found |
+| **Result** | 46 automated tests on Chromium (138 across Chromium, Firefox and WebKit). 46/46 passed; 138/138 passed, 0 flaky over 3 consecutive full runs; 6 defects found |
 
 ---
 
@@ -25,15 +25,14 @@ Automate the 5 business-critical user journeys requested (Register, Login, Add t
 | Login / Logout | E2E UI | Positive and negative, username display, session ends after logout; register → logout → login journey |
 | Delete account | E2E UI + API | Deletion from the header, old credentials rejected in UI and API |
 | Cart | E2E UI | Add from listing and from the detail page, quantity merge, name / price / qty / line total, remove items, empty cart, quantity boundaries |
-| Checkout and payment | E2E UI | Address verification (delivery and billing), order review and total, payment, confirmation, cart emptied |
-| Security | E2E UI | Password reflection (BUG-AE-01), stored XSS through the user name |
-| Account API | API | `createAccount`, `verifyLogin`, `deleteAccount`, used for **test data** and as a second source of truth |
+| Checkout and payment | E2E UI | Address verification (delivery and billing), order review and total, payment, confirmation, cart emptied; checkout preconditions (decision table); payment form validation |
+| Security | E2E UI | Password reflection (BUG-AE-01), stored XSS through the user name, access control on protected pages (BUG-AE-04), session cookie flags (BUG-AE-06) |
+| Account API | API | `createAccount`, `verifyLogin`, `deleteAccount`: positive cases, negative contract (missing parameters → 400, unsupported method → 405, duplicate email → 400); also used for **test data** and as a second source of truth |
 | Browser | Chromium (default); Firefox and WebKit with `ALL_BROWSERS=1` | Desktop 1280×720 |
 
 ### 1.3 Out of scope (for this time-box)
-- Visual, layout or responsive testing; mobile viewports
-- Mobile browsers and viewports
-- Performance and load testing; security testing beyond the two targeted checks (password reflection, stored XSS)
+- Visual, layout or responsive testing; mobile browsers and viewports
+- Performance and load testing; penetration testing (SQL injection, brute force, CSRF bypass) beyond the targeted checks in §3. Brute-force and injection attempts were deliberately not run against a shared public site
 - Real payment processing (the site accepts any card data; there is no gateway to test)
 - Third-party content (Google ads, YouTube links)
 
@@ -43,9 +42,21 @@ Automate the 5 business-critical user journeys requested (Register, Login, Add t
 - **Use-case / scenario testing** for the 5 required journeys (the happy paths).
 - **Equivalence partitioning** for login. Invalid credentials are split into partitions: wrong password, unknown email, password with the wrong case, empty fields. There is one test per partition (TC-04 to TC-07), written data-driven where the steps are identical.
 - **Equivalence partitioning** for the signup form (TC-20): empty name, empty email, email without an at-sign, email without local part. The browser blocks these with HTML5 validation, so the test asserts the input's `ValidityState`.
+- **Equivalence partitioning** of *valid* email input typed differently from registration (TC-30 to TC-32): surrounding spaces (normalised, passes) and different letter case (not normalised, found **BUG-AE-03**).
+- **Equivalence partitioning** for the payment form (TC-36): one invalid class per required field (each left empty while the others are valid).
+- **Equivalence partitioning** of bad API requests (TC-24 to TC-26): missing parameters, unsupported HTTP method, duplicate resource. Expected answers come from the site's published API documentation.
 - **Boundary value analysis** on the cart quantity (TC-18, TC-19). The input declares `min="1"`, so the values around the boundary are tested: -1 and 0 (invalid), 1 and 2 (valid). This found **BUG-AE-02**.
+- **Decision table** for entering checkout (TC-33 to TC-35, with TC-11 and TC-12): two conditions (logged in, cart has items), four rules. Rule R3 (logged in, empty cart) found **BUG-AE-05**:
+
+  | Rule | Logged in | Cart has items | Expected | Test |
+  |---|---|---|---|---|
+  | R1 | no | no | Empty cart, no Proceed button | TC-33 |
+  | R2 | no | yes | "Register / Login" modal | TC-12 |
+  | R3 | yes | no | Empty cart, no Proceed button; `/checkout` must not offer Place Order | TC-34, TC-35 |
+  | R4 | yes | yes | Checkout with address and order review | TC-11 |
+
 - **State transition** for the cart: 2 items → remove one → 1 item → remove last → empty, and the cart is empty after an order. The same product added twice merges into one row.
-- **Error guessing**: duplicate email at signup, guest checkout, whether a rejected password is reflected back into the page (this found BUG-AE-01), and whether HTML in a user name is executed (stored XSS, TC-23).
+- **Error guessing**: duplicate email at signup, guest checkout, whether a rejected password is reflected back into the page (this found BUG-AE-01), whether HTML in a user name is executed (stored XSS, TC-23), whether protected pages can be opened by URL without logging in (found **BUG-AE-04**), and whether the session cookie has the `HttpOnly` / `Secure` flags (found **BUG-AE-06**).
 
 ### 2.2 Test data strategy
 | Data | Source | Why |
@@ -93,6 +104,19 @@ TASK 2 says "login with the account just created". It is covered twice, on purpo
 | TC-21 | 2 | Register through the UI → logout → login with the same account → logout | Journey |
 | TC-22 | Account | Delete account from the header → "Account Deleted!" → old credentials rejected in the UI and by `verifyLogin` | Positive |
 | TC-23 | Security | User name containing `<img onerror=…>` is shown as text; no element injected, no script executed | Security |
+| TC-24 (×2) | API | `verifyLogin` without email / without any parameter → 400 "Bad request, email or password parameter is missing" | API, negative, EP |
+| TC-25 (×2) | API | `verifyLogin` with GET / DELETE → 405 "This request method is not supported." | API, negative, EP |
+| TC-26 | API | `createAccount` with an existing email → 400 "Email already exists!" | API, negative |
+| TC-27 (×4) | Security | Guest opens `/checkout`, `/payment`, `/payment_done/500`, `/delete_account` → must be sent to `/login`: **fails, BUG-AE-04** (`test.fail()`) | Security, negative |
+| TC-28 | Security | `sessionid` cookie is `HttpOnly` | Security |
+| TC-29 | Security | `sessionid` cookie is `Secure` on HTTPS: **fails, BUG-AE-06** (`test.fail()`) | Security |
+| TC-30 | 2 | Email with surrounding spaces → trimmed, login succeeds | Positive, EP |
+| TC-31 | 2 | Email in upper case → login should succeed: **fails, BUG-AE-03** (`test.fail()`) | EP |
+| TC-32 | 1 | Same email in different letter case → "already exist" error expected: **fails, BUG-AE-03** (`test.fail()`) | Negative, EP |
+| TC-33 | Checkout | R1: guest + empty cart → "Cart is empty!", no Proceed button | Negative, decision table |
+| TC-34 | Checkout | R3: logged in + empty cart → "Cart is empty!", no Proceed button | Negative, decision table |
+| TC-35 | Checkout | R3: `/checkout` with empty cart must not offer "Place Order": **fails, BUG-AE-05** (`test.fail()`) | Negative, decision table |
+| TC-36 | Checkout | Payment form: each of the 5 required fields left empty → submit blocked (`valueMissing`), no order | Negative, EP |
 
 ## 4. Test cases not covered (backlog, by priority)
 
@@ -100,6 +124,8 @@ TASK 2 says "login with the account just created". It is covered twice, on purpo
 |---|---|---|
 | High | Checkout with a negative cart total (follow-up of BUG-AE-02) | Would place manipulated orders on a shared public site; needs a controlled environment |
 | High | Signup step 2 validation (required address fields, password rules) | Needs the business rules for each field first |
+| Medium | SQL injection / special characters in login and signup fields | Destructive payloads must not be sent to a shared public site; needs an own environment |
+| Medium | Reflected XSS through product search | Search is outside the assignment scope |
 | Medium | Change quantity directly in the cart | The cart page has no quantity editor; only add / remove exist |
 | Medium | Checkout with a different billing address | The site always copies the registration address; there is no UI to change it |
 | Medium | Download invoice after an order (file name and content) | Needs download handling and parsing of the invoice |
@@ -124,7 +150,7 @@ TASK 2 says "login with the account just created". It is covered twice, on purpo
 | R7 | **Unstable demo server**: slowness, HTTP 503, "This website is under heavy load (queue full)" pages and Cloudflare 520 errors, all observed on 2026-11-27 | High | High | API setup calls retry on 5xx (up to 3 attempts, never on 4xx); account cleanup never fails a test (it becomes a `cleanup-warning` annotation); 15 s / 30 s timeouts; 1 retry **in CI only**, so a flaky pass is reported as "flaky" and not hidden. UI pages that return "queue full" are **not** retried inside the test: that would hide real outages |
 | R8 | **Rate limiting or bot protection** under heavy parallel runs | Low | High | Workers are capped (3 locally, 2 in CI); API setup reduces UI traffic |
 | R9 | **Test data drift**: product names or prices change | Low | Medium | The listing is asserted against `products.json` first, so the failure points at the data |
-| R10 | **False confidence**: a test passes but checks too little, or a known-bug test passes for the wrong reason | Medium | High | Assertions on URL, text and data; negative tests also check that the user is *not* logged in; API cross-check. `test.fail()` makes an unexpected pass red: this caught a test-side race in TC-19 during development |
+| R10 | **False confidence**: a test passes but checks too little, or a known-bug test passes for the wrong reason | Medium | High | Assertions on URL, text and data; negative tests also check that the user is *not* logged in; API cross-check. `test.fail()` makes an unexpected pass red: this caught a test-side race in TC-19 during development. `test.fail()` is called only after the preconditions are asserted, so an outage cannot be counted as a known bug |
 | R11 | **CI intermittently blocked by bot protection**: Cloudflare sometimes blocks GitHub-hosted runner IPs, either with HTTP 403 or with a "One moment, please..." challenge page; then all tests fail in GitHub Actions regardless of code | Medium (2 of 3 runs blocked) | High | Evidence: runs 45969726523 (403) and 45982554686 (challenge page) were blocked; run 46092979085 passed 28/28 on the current code. Automatic CI triggers removed to avoid a misleading red status; pipeline kept for manual / self-hosted use (README §8). Bypassing the bot protection is deliberately out of scope |
 | R12 | **Code-level mistakes** (missing `await`, leftover `test.only`, hard waits) | Medium | High | ESLint with `no-floating-promises` and `eslint-plugin-playwright` rules, Prettier, type check; all run in CI |
 
@@ -134,6 +160,10 @@ TASK 2 says "login with the account just created". It is covered twice, on purpo
 |---|---|---|---|
 | [BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) | Submitted password echoed in plain text into the HTML after a failed login | Major (security) | TC-16 |
 | [BUG-AE-02](docs/bugs/BUG-AE-02-cart-accepts-zero-and-negative-quantity.md) | Cart accepts quantity 0 and -1, producing Rs. 0 and negative line totals | Major (data integrity) | TC-19 |
+| [BUG-AE-03](docs/bugs/BUG-AE-03-email-case-sensitive.md) | Emails are case-sensitive: one mailbox can own two accounts, login fails with different casing | Major (account integrity) | TC-31, TC-32 |
+| [BUG-AE-04](docs/bugs/BUG-AE-04-protected-pages-accessible-to-guests.md) | Checkout, payment, order-placed and account-deleted pages are served to guests | Major (access control) | TC-27 |
+| [BUG-AE-05](docs/bugs/BUG-AE-05-empty-order-can-be-placed.md) | Logged-in user with an empty cart reaches "Place Order" (Rs. 0) via `/checkout` | Minor (business logic) | TC-35 |
+| [BUG-AE-06](docs/bugs/BUG-AE-06-session-cookie-not-secure.md) | `sessionid` cookie lacks the `Secure` flag | Minor (security hardening) | TC-29 |
 
 Other observations (not filed as bugs, but worth raising):
 - The API returns HTTP 200 for every outcome (R6), which breaks standard HTTP semantics.
