@@ -34,10 +34,15 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
 
+  // Chromium by default (fast feedback). ALL_BROWSERS=1 adds Firefox and
+  // WebKit (Safari engine) for a full cross-browser run: `npm run test:all-browsers`.
   projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    ...(process.env.ALL_BROWSERS
+      ? [
+          { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+        ]
+      : []),
   ],
 });

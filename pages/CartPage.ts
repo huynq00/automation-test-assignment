@@ -43,6 +43,14 @@ export class CartPage extends BasePage {
     };
   }
 
+  /** Removes one product via the ✕ button; the row is removed by AJAX, without a reload. */
+  async removeProduct(productId: number): Promise<void> {
+    await this.waitForPageReady();
+    const row = this.row(productId);
+    await row.deleteButton.click();
+    await row.root.waitFor({ state: 'detached' });
+  }
+
   async proceedToCheckout(): Promise<void> {
     await this.waitForPageReady();
     await this.proceedToCheckoutButton.click();

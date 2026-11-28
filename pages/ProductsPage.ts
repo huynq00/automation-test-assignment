@@ -26,9 +26,7 @@ export class ProductsPage extends BasePage {
    * so the locator is unique and never hits the hidden overlay.
    */
   productCard(productId: number): Locator {
-    return this.page
-      .locator('.productinfo')
-      .filter({ has: this.page.locator(`[data-product-id="${productId}"]`) });
+    return this.page.locator('.productinfo').filter({ has: this.page.locator(`[data-product-id="${productId}"]`) });
   }
 
   productName(productId: number): Locator {
@@ -42,6 +40,8 @@ export class ProductsPage extends BasePage {
   async addToCart(productId: number): Promise<void> {
     await this.waitForPageReady();
     await this.productCard(productId).locator(`a.add-to-cart[data-product-id="${productId}"]`).click();
+    // AJAX call: the modal opens only once the server has stored the item.
+    await this.cartModal.waitFor({ state: 'visible' });
   }
 
   async continueShopping(): Promise<void> {

@@ -19,16 +19,22 @@ export abstract class BasePage {
   }
 
   async open(): Promise<void> {
-    await this.page.goto(this.path);
+    // 'domcontentloaded' rather than the default 'load': the HTML is parsed and
+    // every page script has run, but we do not wait for all product images,
+    // which on this demo server can take tens of seconds.
+    await this.page.goto(this.path, { waitUntil: 'domcontentloaded' });
   }
 
   /**
    * Several buttons on this site (Add to cart, Proceed To Checkout) only work
    * after jQuery has bound their click handlers. When we arrive on a page via a
    * link click, Playwright may act before the page's scripts finished loading:
-   * the click "succeeds" but nothing happens. Waiting for `load` removes that race.
+   * the click "succeeds" but nothing happens.
+   * The site's scripts are plain synchronous <script> tags at the end of
+   * <body>, so they have all run by DOMContentLoaded: waiting for it removes
+   * the race without also waiting for slow images (the `load` event).
    */
   protected async waitForPageReady(): Promise<void> {
-    await this.page.waitForLoadState('load');
+    await this.page.waitForLoadState('domcontentloaded');
   }
 }

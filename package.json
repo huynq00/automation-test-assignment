@@ -2,9 +2,6 @@
   "name": "automation-test-assignment",
   "version": "1.0.0",
   "description": "Playwright + TypeScript E2E tests for automationexercise.com",
-  "directories": {
-    "test": "tests"
-  },
   "scripts": {
     "test": "playwright test",
     "test:smoke": "playwright test --grep @smoke",
@@ -12,16 +9,27 @@
     "test:ui": "playwright test --ui",
     "report": "playwright show-report",
     "typecheck": "tsc --noEmit",
-    "ci": "npm run typecheck && playwright test"
+    "ci": "npm run typecheck && npm run lint && npm run format:check && playwright test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:all-browsers": "ALL_BROWSERS=1 playwright test"
   },
-  "license": "ISC",
+  "license": "UNLICENSED",
   "type": "commonjs",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
-    "typescript": "^7.0.2"
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-playwright": "^2.12.2",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.74.0"
   },
   "engines": {
     "node": ">=18"
-  }
+  },
+  "private": true
 }

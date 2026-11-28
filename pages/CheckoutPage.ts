@@ -31,10 +31,7 @@ export class CheckoutPage extends BasePage {
     this.deliveryAddress = this.addressBlock(page.locator('#address_delivery'));
     this.billingAddress = this.addressBlock(page.locator('#address_invoice'));
     this.orderRows = page.locator('#cart_info tbody tr[id^="product-"]');
-    this.totalAmount = page
-      .locator('#cart_info tr')
-      .filter({ hasText: 'Total Amount' })
-      .locator('.cart_total_price');
+    this.totalAmount = page.locator('#cart_info tr').filter({ hasText: 'Total Amount' }).locator('.cart_total_price');
     this.commentTextarea = page.locator('#ordermsg textarea');
     this.placeOrderButton = page.getByRole('link', { name: 'Place Order' });
   }
@@ -59,4 +56,3 @@ export class CheckoutPage extends BasePage {
     };
   }
 }
-

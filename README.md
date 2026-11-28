@@ -4,10 +4,11 @@ End-to-end tests for [automationexercise.com](https://automationexercise.com), w
 
 | | |
 |---|---|
-| **Tests** | 16 (13 UI + 3 API), covering all 5 required tasks plus extra negative/edge cases |
-| **Last local run** | 16 / 16 passed in ~57 s (3 workers, Chromium, 2026-11-27). See [Execution Report](#execution-report) |
-| **Stability** | Full suite run 3× back to back (`--repeat-each=3`): 48 / 48 passed, 0 flaky |
-| **Bugs found** | 1 security defect: [BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) |
+| **Tests** | 28 on Chromium (25 UI + 3 API), covering all 5 required tasks plus negative, boundary, journey and security cases. 84 with `ALL_BROWSERS=1` (Chromium, Firefox, WebKit) |
+| **Last local run** | 28 / 28 passed in ~71 s (3 workers, Chromium, 2026-11-28). See [Execution Report](#execution-report) |
+| **Stability** | Full suite run 3× back to back (`--repeat-each=3`): 84 / 84 passed, 0 flaky (2026-11-28) |
+| **Bugs found** | 2: [BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) (password echoed into HTML), [BUG-AE-02](docs/bugs/BUG-AE-02-cart-accepts-zero-and-negative-quantity.md) (cart accepts quantity 0 / -1, negative totals) |
+| **Code quality** | TypeScript strict, ESLint (`typescript-eslint` + `eslint-plugin-playwright`), Prettier. All three run in CI |
 | **CI** | Pipeline included, but **it cannot pass on GitHub-hosted runners**: the site's Cloudflare bot protection blocks them (HTTP 403 or a "One moment, please..." challenge page). Manual trigger only. Details and evidence in [§8](#8-ci-pipeline) |
 | **Strategy** | [TEST_STRATEGY.md](TEST_STRATEGY.md) |
 
@@ -18,10 +19,12 @@ End-to-end tests for [automationexercise.com](https://automationexercise.com), w
 | Tool | Purpose |
 |---|---|
 | [Playwright Test](https://playwright.dev) 1.65 | Test runner, browser automation, API client, HTML report |
-| TypeScript (strict) | Type safety for page objects and test data |
+| TypeScript 6 (strict) | Type safety for page objects and test data |
+| ESLint 10 + `typescript-eslint` + `eslint-plugin-playwright` | Catches missing `await`, focused/skipped tests, hard waits, non-web-first assertions |
+| Prettier | One code style, checked in CI |
 | GitHub Actions | CI pipeline (manual trigger, see §8) |
 
-No extra libraries are needed: test data is generated with Node's built-in `crypto.randomUUID()`.
+No extra runtime libraries are needed: test data is generated with Node's built-in `crypto.randomUUID()`.
 
 ## 2. Prerequisites
 
@@ -34,26 +37,30 @@ No extra libraries are needed: test data is generated with Node's built-in `cryp
 ```bash
 git clone <this-repo-url>
 cd automation-test-assignment
-npm ci                               # install exact versions from package-lock.json
-npx playwright install chromium      # download the browser once
+npm ci                                # install exact versions from package-lock.json
+npx playwright install chromium       # download the browser once
+npx playwright install firefox webkit # only needed for cross-browser runs
 ```
 
 ## 4. Running the tests
 
 | Command | What it does |
 |---|---|
-| `npm test` | Run the whole suite headless |
+| `npm test` | Run the whole suite headless on Chromium |
 | `npm run test:smoke` | Run only the `@smoke` tests (one per required task) |
+| `npm run test:all-browsers` | Run on Chromium, Firefox and WebKit |
 | `npm run test:headed` | Run with a visible browser |
 | `npm run test:ui` | Open Playwright UI mode (time-travel debugging) |
 | `npm run report` | Open the latest HTML report |
 | `npm run typecheck` | TypeScript type check (`tsc --noEmit`) |
-| `npm run ci` | Type check + full suite (what CI runs) |
+| `npm run lint` | ESLint |
+| `npm run format` / `format:check` | Prettier: fix / verify formatting |
+| `npm run ci` | Type check + lint + format check + full suite (what CI runs) |
 
 Filter by tag or file:
 
 ```bash
-npx playwright test --grep @checkout          # tags: @smoke @auth @cart @checkout @negative @api @security
+npx playwright test --grep @checkout          # tags: @smoke @auth @cart @checkout @negative @boundary @journey @api @security
 npx playwright test tests/cart                # one folder
 npx playwright test -g "TC-11"                # one test by title
 BASE_URL=https://staging.example.com npm test # point at another environment
@@ -77,16 +84,22 @@ automation-test-assignment/
 ├── test-data/                         # Static data (products, payment card) + TS types
 ├── tests/                             # Specs, grouped by feature
 │   ├── api/account.api.spec.ts
-│   ├── auth/register.spec.ts          # TASK 1
-│   ├── auth/login.spec.ts             # TASK 2
+│   ├── auth/register.spec.ts          # TASK 1 + signup validation
+│   ├── auth/login.spec.ts             # TASK 2 + register→logout→login journey
 │   ├── auth/login-negative.spec.ts    # TASK 5
+│   ├── auth/delete-account.spec.ts
 │   ├── cart/add-to-cart.spec.ts       # TASK 3
-│   └── checkout/checkout.spec.ts      # TASK 4
+│   ├── cart/cart-management.spec.ts   # remove products, empty cart
+│   ├── cart/quantity-boundary.spec.ts # boundary value analysis on quantity
+│   ├── checkout/checkout.spec.ts      # TASK 4
+│   └── security/xss.spec.ts           # stored-XSS check on the user name
 ├── utils/
 │   ├── ad-blocker.ts                  # Blocks Google ad domains (main flakiness source)
-│   ├── api-client.ts                  # Wrapper for the site's public API (test data setup/teardown)
+│   ├── api-client.ts                  # Site API wrapper (test data setup/teardown, retries on 5xx)
 │   ├── data-factory.ts                # Unique user generator
+│   ├── form-validation.ts             # Reads native HTML5 validity of an input
 │   └── price.ts                       # "Rs. 500" <-> 500
+├── eslint.config.mjs  .prettierrc.json
 ├── playwright.config.ts
 ├── TEST_STRATEGY.md
 └── tsconfig.json
@@ -94,15 +107,15 @@ automation-test-assignment/
 
 ## 6. Design decisions
 
-**Page Object Model, with assertions kept in the specs.** Page objects only say *how* to talk to a page. Every `expect` sits in the spec file, so a reviewer can read what each test checks without opening another file.
+**Page Object Model, with assertions kept in the specs.** Page objects only say *how* to talk to a page. Every `expect` sits in the spec file, so a reviewer can read what each test checks without opening another file. An action is only considered done once the site has confirmed it: for example `addToCart()` returns after the "Added!" modal opens, because that modal is shown by the AJAX success callback.
 
 **Custom fixtures instead of `beforeEach`.** Specs ask for what they need (`async ({ loginPage, registeredUser }) => …`). Playwright builds it, and also cleans it up even when the test fails.
 
 **Independent tests with API-driven test data.**
 - `registeredUser` creates a fresh account through `POST /api/createAccount` before the test and deletes it afterwards.
-- `newUser` generates unique data for the registration test, and teardown deletes the account it created.
+- `newUser` generates unique data for tests that register through the UI, and teardown deletes the account they created.
 
-Each test can run alone, in any order and in parallel, and the shared demo database is not left full of test accounts. Registration through the UI is still covered end to end by TC-01.
+Each test can run alone, in any order and in parallel, and the shared demo database is not left full of test accounts. TASK 2 ("login with the account just created") is covered both ways: TC-03 logs in with an API-created account (isolates login), and TC-21 registers through the UI, logs out and logs back in with that same account (the literal journey).
 
 **Locator strategy.** Locators are chosen in this order of preference:
 1. `data-qa` attributes via `getByTestId` (configured with `testIdAttribute: 'data-qa'`)
@@ -112,13 +125,18 @@ Each test can run alone, in any order and in parallel, and the shared demo datab
 There is **no XPath** anywhere in the project.
 
 **Assertions.**
-- Web-first assertions only (`toHaveText`, `toHaveURL`, `toHaveCount`…), so they auto-retry and need no `waitForTimeout`.
+- Web-first assertions only (`toHaveText`, `toHaveURL`, `toHaveCount`…), so they auto-retry and need no `waitForTimeout` (enforced by ESLint).
 - Every task checks URL, visible text **and** data, for example cart price × quantity = total, and the checkout address matches the registration data.
-- Where the UI could lie, the API is used as a second source of truth: after TC-01 registers through the UI, `verifyLogin` confirms the account really exists in the backend.
+- URL checks use the path only (`url.pathname === '/'`), so the suite works unchanged against another `BASE_URL`.
+- Where the UI could lie, the API is used as a second source of truth: after a UI registration or deletion, `verifyLogin` confirms the backend state.
+- Browser-native validation (no error text in the DOM) is asserted through the input's `ValidityState` (`valueMissing`, `typeMismatch`).
+
+**Known bugs are tracked, not skipped.** Tests for open defects (TC-16, TC-19) are marked `test.fail()` with a `known-bug` annotation. The suite stays green while the bug exists; if the bug is fixed, or the test stops reproducing it for another reason, Playwright reports "expected to fail, but passed" and the run turns red.
 
 **Flakiness handled at the source.** Each one is explained in a code comment:
 - **Ads.** Google ads and "vignette" pop-ups are blocked at the network layer.
-- **Late jQuery handlers.** Some buttons only work once jQuery has bound their handlers, so the page objects wait for `load` before clicking them (product list, cart, payment form).
+- **Late jQuery handlers.** Some buttons only work once the page's scripts have run, so page objects wait for `DOMContentLoaded` before using them. The site's scripts are synchronous tags at the end of `<body>`, so they have all run by then; waiting for the full `load` event would also wait for slow product images.
+- **AJAX actions.** "Add to cart" is an AJAX call. Navigating away right after the click aborts it, so `addToCart()` waits for the confirmation modal.
 - **Flash message.** The order message "Your order has been placed successfully!" shows for only a few milliseconds before the redirect. A normal `expect` cannot see it, because Playwright pauses DOM queries while a navigation is pending. The test adds its own `submit` listener on `document`: the event reaches `document` only after the site's jQuery handler has run, so the listener records exactly what the user sees and reports it back through `exposeBinding`. An earlier version held the payment request with `page.route`; it turned out to block the very navigation Playwright was waiting for and was flaky, so it was replaced.
 - **Unstable demo server.** The site sometimes answers 503, "queue full" or Cloudflare 520. API calls used for test data retry on 5xx (never on 4xx), and account cleanup after a test never fails the test: a cleanup problem is attached to the report as a `cleanup-warning` annotation instead.
 
@@ -146,7 +164,7 @@ A report from a full local run is committed in [`reports/`](reports/):
 
 ![Checkout steps](reports/report-checkout-steps.png)
 
-> **About TC-16.** It is marked `test.fail()` because it documents a known defect ([BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md)). Playwright counts an *expected* failure as passed. Once the site fixes the bug, TC-16 will turn red to remind us to remove the marker.
+> **About TC-16 and TC-19.** They are marked `test.fail()` because they reproduce open defects ([BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md), [BUG-AE-02](docs/bugs/BUG-AE-02-cart-accepts-zero-and-negative-quantity.md)). Playwright counts an *expected* failure as passed. Once the site fixes a bug, the test turns red to remind us to remove the marker.
 
 ## 8. CI pipeline
 
@@ -163,25 +181,32 @@ A report from a full local run is committed in [`reports/`](reports/):
 >
 > To run it in CI for real, use a **self-hosted runner** (`runs-on: self-hosted`) on a machine whose IP the site accepts, or point `BASE_URL` at an environment that allows CI traffic. Once that is in place, re-enable `push`, `pull_request` and a nightly `schedule`.
 
-Steps: `npm ci` → type check → install Chromium → run tests → write a pass/fail/flaky/duration table to the job summary → upload the HTML report (always) and the traces/videos (on failure) as artifacts.
+Steps: `npm ci` → type check → lint → format check → install Chromium → run tests → write a pass/fail/flaky/duration table to the job summary → upload the HTML report (always) and the traces/videos (on failure) as artifacts.
 
 ## 9. Test case overview
 
-| ID | Task | Title | Tags |
+| ID | Area | Title | Tags |
 |---|---|---|---|
-| TC-01 | 1 | New user registers, is logged in, then logs out | smoke |
-| TC-02 | 1 | Signup with an existing email shows an error | negative |
-| TC-03 | 2 | Registered user logs in (username shown) and logs out | smoke |
-| TC-04 | 5 | Wrong password shows an error | smoke, negative |
-| TC-05 | 5 | Unregistered email shows an error | negative |
-| TC-06 | 5 | Password with the wrong letter case is rejected | negative |
-| TC-07 | 5 | Empty login form is blocked by HTML5 validation | negative |
-| TC-08 | 3 | 2 products → cart shows correct name, price, quantity, total | smoke |
-| TC-09 | 3 | Quantity from the product detail page → cart quantity and total | |
-| TC-10 | 3 | Adding the same product twice merges into one row (qty 2) | |
-| TC-11 | 4 | Login → add products → verify address and order → pay → order placed | smoke |
-| TC-12 | 4 | Guest checkout asks the user to register / log in | negative |
+| TC-01 | Task 1 | New user registers, is logged in, then logs out | smoke |
+| TC-02 | Task 1 | Signup with an existing email shows an error | negative |
+| TC-03 | Task 2 | Registered user logs in (username shown) and logs out | smoke |
+| TC-04 | Task 5 | Wrong password shows an error | smoke, negative |
+| TC-05 | Task 5 | Unregistered email shows an error | negative |
+| TC-06 | Task 5 | Password with the wrong letter case is rejected | negative |
+| TC-07 | Task 5 | Empty login form is blocked by HTML5 validation | negative |
+| TC-08 | Task 3 | 2 products → cart shows correct name, price, quantity, total | smoke |
+| TC-09 | Task 3 | Quantity from the product detail page → cart quantity and total | |
+| TC-10 | Task 3 | Adding the same product twice merges into one row (qty 2) | |
+| TC-11 | Task 4 | Login → add products → verify address and order → pay → order placed | smoke |
+| TC-12 | Task 4 | Guest checkout asks the user to register / log in | negative |
 | TC-13–15 | API | verifyLogin valid / invalid / after delete | api |
-| TC-16 | 5 | Wrong password is not echoed into the HTML (known bug) | security |
+| TC-16 | Task 5 | Wrong password is not echoed into the HTML (**BUG-AE-01**, `test.fail`) | security |
+| TC-17 | Cart | Remove products one by one → empty-cart message, persisted after reload | |
+| TC-18 | Cart | Valid quantity boundaries 1 and 2 → correct total (×2) | boundary |
+| TC-19 | Cart | Invalid quantity 0 and -1 are rejected (**BUG-AE-02**, `test.fail`, ×2) | boundary, negative |
+| TC-20 | Task 1 | Signup blocked for empty name, empty email, 2 invalid email formats (×4) | negative |
+| TC-21 | Task 2 | Register via UI → logout → log back in with the same account | journey |
+| TC-22 | Account | Delete account via UI → old credentials rejected (UI + API) | |
+| TC-23 | Security | HTML in the user name is rendered as text, not executed (stored XSS) | security |
 
 Covered and not-covered areas, risks and next steps are in [TEST_STRATEGY.md](TEST_STRATEGY.md).

@@ -8,19 +8,19 @@ import { buildUser } from '../../utils/data-factory';
  * Extra data-driven cases cover other invalid credential combinations.
  */
 test.describe('Login User - negative', { tag: ['@auth', '@negative'] }, () => {
-  test('TC-04 login with wrong password shows an error', { tag: '@smoke' }, async ({
-    page,
-    loginPage,
-    registeredUser,
-  }) => {
-    await loginPage.open();
-    await loginPage.login(registeredUser.email, `${registeredUser.password}-wrong`);
+  test(
+    'TC-04 login with wrong password shows an error',
+    { tag: '@smoke' },
+    async ({ page, loginPage, registeredUser }) => {
+      await loginPage.open();
+      await loginPage.login(registeredUser.email, `${registeredUser.password}-wrong`);
 
-    await expect(loginPage.loginErrorMessage).toBeVisible();
-    await expect(loginPage.loginErrorMessage).toHaveCSS('color', 'rgb(255, 0, 0)');
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(loginPage.header.loggedInAs).toBeHidden();
-  });
+      await expect(loginPage.loginErrorMessage).toBeVisible();
+      await expect(loginPage.loginErrorMessage).toHaveCSS('color', 'rgb(255, 0, 0)');
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(loginPage.header.loggedInAs).toBeHidden();
+    },
+  );
 
   // Data-driven: each row derives credentials from the freshly created user.
   const invalidCases: { title: string; credentials: (u: User) => { email: string; password: string } }[] = [
@@ -56,24 +56,28 @@ test.describe('Login User - negative', { tag: ['@auth', '@negative'] }, () => {
     await expect(loginPage.loginErrorMessage).toBeHidden();
   });
 
-  test('TC-16 wrong password is not echoed back into the page HTML', {
-    tag: '@security',
-    annotation: {
-      type: 'known-bug',
-      description:
-        'BUG-AE-01: after a failed login the server re-renders the submitted password in ' +
-        'value="..." of the password input (visible in page source / cached HTML). ' +
-        'Marked test.fail() so the suite stays green; it will turn red once the bug is fixed, ' +
-        'reminding us to remove the marker.',
+  test(
+    'TC-16 wrong password is not echoed back into the page HTML',
+    {
+      tag: '@security',
+      annotation: {
+        type: 'known-bug',
+        description:
+          'BUG-AE-01: after a failed login the server re-renders the submitted password in ' +
+          'value="..." of the password input (visible in page source / cached HTML). ' +
+          'Marked test.fail() so the suite stays green; it will turn red once the bug is fixed, ' +
+          'reminding us to remove the marker.',
+      },
     },
-  }, async ({ loginPage, registeredUser }) => {
-    test.fail();
-    const wrongPassword = `${registeredUser.password}-wrong`;
+    async ({ loginPage, registeredUser }) => {
+      test.fail();
+      const wrongPassword = `${registeredUser.password}-wrong`;
 
-    await loginPage.open();
-    await loginPage.login(registeredUser.email, wrongPassword);
-    await expect(loginPage.loginErrorMessage).toBeVisible();
+      await loginPage.open();
+      await loginPage.login(registeredUser.email, wrongPassword);
+      await expect(loginPage.loginErrorMessage).toBeVisible();
 
-    expect(await loginPage.page.content()).not.toContain(wrongPassword);
-  });
+      expect(await loginPage.page.content()).not.toContain(wrongPassword);
+    },
+  );
 });

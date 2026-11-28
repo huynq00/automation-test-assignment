@@ -5,7 +5,7 @@
 | **System under test** | https://automationexercise.com: a public demo e-commerce site, shared by all users, with no staging environment we control |
 | **Framework** | Playwright Test + TypeScript, Page Object Model, GitHub Actions |
 | **Time-box** | 48 hours (take-home) |
-| **Result** | 16 automated tests, 16/16 passed, 0 flaky over 3 consecutive full runs, 1 defect found |
+| **Result** | 28 automated tests on Chromium (84 across Chromium, Firefox and WebKit). 28/28 passed; 84/84 passed, 0 flaky over 3 consecutive full runs; 2 defects found |
 
 ---
 
@@ -21,17 +21,19 @@ Automate the 5 business-critical user journeys requested (Register, Login, Add t
 
 | Area | Level | Notes |
 |---|---|---|
-| Registration (UI) | E2E UI | Full 2-step form, account created, logged-in state, logout |
-| Login / Logout | E2E UI | Positive and negative, username display, session ends after logout |
-| Cart | E2E UI | Add from listing and from the detail page, quantity merge, name / price / qty / line total |
+| Registration (UI) | E2E UI | Full 2-step form, account created, logged-in state, logout; field validation of the signup form |
+| Login / Logout | E2E UI | Positive and negative, username display, session ends after logout; register → logout → login journey |
+| Delete account | E2E UI + API | Deletion from the header, old credentials rejected in UI and API |
+| Cart | E2E UI | Add from listing and from the detail page, quantity merge, name / price / qty / line total, remove items, empty cart, quantity boundaries |
 | Checkout and payment | E2E UI | Address verification (delivery and billing), order review and total, payment, confirmation, cart emptied |
+| Security | E2E UI | Password reflection (BUG-AE-01), stored XSS through the user name |
 | Account API | API | `createAccount`, `verifyLogin`, `deleteAccount`, used for **test data** and as a second source of truth |
-| Browser | Chromium (desktop 1280×720) | |
+| Browser | Chromium (default); Firefox and WebKit with `ALL_BROWSERS=1` | Desktop 1280×720 |
 
 ### 1.3 Out of scope (for this time-box)
 - Visual, layout or responsive testing; mobile viewports
-- Cross-browser (Firefox and WebKit). The config supports it with one line per browser, but runs were not stabilised for it
-- Performance, load and security testing beyond the single finding in §6
+- Mobile browsers and viewports
+- Performance and load testing; security testing beyond the two targeted checks (password reflection, stored XSS)
 - Real payment processing (the site accepts any card data; there is no gateway to test)
 - Third-party content (Google ads, YouTube links)
 
@@ -40,8 +42,10 @@ Automate the 5 business-critical user journeys requested (Register, Login, Add t
 ### 2.1 Test design techniques
 - **Use-case / scenario testing** for the 5 required journeys (the happy paths).
 - **Equivalence partitioning** for login. Invalid credentials are split into partitions: wrong password, unknown email, password with the wrong case, empty fields. There is one test per partition (TC-04 to TC-07), written data-driven where the steps are identical.
-- **Boundary / state-based** checks for the cart: quantity 1 versus N, the same product added twice (merge versus duplicate row), and the cart state after an order (it must be empty).
-- **Error guessing**: duplicate email at signup, guest checkout, and whether a rejected password is reflected back into the page (this is what found BUG-AE-01).
+- **Equivalence partitioning** for the signup form (TC-20): empty name, empty email, email without an at-sign, email without local part. The browser blocks these with HTML5 validation, so the test asserts the input's `ValidityState`.
+- **Boundary value analysis** on the cart quantity (TC-18, TC-19). The input declares `min="1"`, so the values around the boundary are tested: -1 and 0 (invalid), 1 and 2 (valid). This found **BUG-AE-02**.
+- **State transition** for the cart: 2 items → remove one → 1 item → remove last → empty, and the cart is empty after an order. The same product added twice merges into one row.
+- **Error guessing**: duplicate email at signup, guest checkout, whether a rejected password is reflected back into the page (this found BUG-AE-01), and whether HTML in a user name is executed (stored XSS, TC-23).
 
 ### 2.2 Test data strategy
 | Data | Source | Why |
@@ -50,7 +54,9 @@ Automate the 5 business-critical user journeys requested (Register, Login, Add t
 | Products | `test-data/products.json` (id, name, price). The listing page is also asserted against it | If the catalogue changes, the test fails early with a clear message instead of a confusing cart mismatch |
 | Payment card | `test-data/payment.json` | Static dummy card; the site does not validate it |
 
-TASK 2 says "login with the account just created". We create that account through the API right before the test, instead of chaining the test to TC-01. This keeps the Login test meaningful (it fails only for login bugs) and lets it run on its own and in parallel. The full UI registration is still covered by TC-01.
+TASK 2 says "login with the account just created". It is covered twice, on purpose:
+- **TC-03** logs in with an account created through the API right before the test. It fails only for login bugs and can run on its own and in parallel.
+- **TC-21** is the literal journey: it registers through the UI, logs out and logs back in with that same account, inside one test (not by chaining tests, which would make one test depend on another).
 
 ### 2.3 Assertion strategy
 - Every step checks **where we are** (`toHaveURL`), **what the user sees** (`toHaveText`, `toBeVisible`) and **that the data is right**:
@@ -80,21 +86,29 @@ TASK 2 says "login with the account just created". We create that account throug
 | TC-14 | API | `verifyLogin` with a wrong password → 404 "User not found!" | API, negative |
 | TC-15 | API | Deleted account can no longer log in | API, negative |
 | TC-16 | 5 | Wrong password must not be echoed into the HTML: **fails, BUG-AE-01** (`test.fail()`) | Security |
+| TC-17 | Cart | 2 items → remove one → 1 item → remove last → "Cart is empty!" → still empty after reload | State transition |
+| TC-18 (×2) | Cart | Quantity 1 and 2 (valid side of the boundary) → added, total = price × quantity | Boundary |
+| TC-19 (×2) | Cart | Quantity 0 and -1 (invalid side) must be rejected: **fails, BUG-AE-02** (`test.fail()`) | Boundary, negative |
+| TC-20 (×4) | 1 | Signup blocked for empty name, empty email, email without an at-sign, email without local part (`ValidityState`) | Negative, EP |
+| TC-21 | 2 | Register through the UI → logout → login with the same account → logout | Journey |
+| TC-22 | Account | Delete account from the header → "Account Deleted!" → old credentials rejected in the UI and by `verifyLogin` | Positive |
+| TC-23 | Security | User name containing `<img onerror=…>` is shown as text; no element injected, no script executed | Security |
 
 ## 4. Test cases not covered (backlog, by priority)
 
 | Priority | Scenario | Why it is not automated yet |
 |---|---|---|
-| High | Delete account through the UI (TC-01 currently cleans up via the API) | Time-box; quick to add |
-| High | Remove a product from the cart; change quantity in the cart | Time-box |
-| High | Registration field validation (required fields, email format, password rules) | Needs a test design per field; better done as a data-driven suite |
+| High | Checkout with a negative cart total (follow-up of BUG-AE-02) | Would place manipulated orders on a shared public site; needs a controlled environment |
+| High | Signup step 2 validation (required address fields, password rules) | Needs the business rules for each field first |
+| Medium | Change quantity directly in the cart | The cart page has no quantity editor; only add / remove exist |
 | Medium | Checkout with a different billing address | The site always copies the registration address; there is no UI to change it |
 | Medium | Download invoice after an order (file name and content) | Needs download handling and parsing of the invoice |
 | Medium | Cart persistence: guest cart → login → cart kept | Unclear business rule; needs clarification first |
 | Medium | Search products, category and brand filters, product reviews | Not in the assignment scope |
 | Medium | Contact Us form with file upload, newsletter subscription | Not in the assignment scope |
+| Low | Upper boundary of the quantity (no `max` is defined; 1000 is accepted) | No requirement for a maximum; to clarify with the product owner |
 | Low | Payment card validation (expired card, wrong CVC) | The site accepts anything; nothing to assert until real validation exists |
-| Low | Cross-browser (Firefox, WebKit), mobile viewport | See §7 |
+| Low | Mobile viewports | See §7 |
 | Low | Accessibility checks (axe-core) | See §7 |
 
 ## 5. Automation risk analysis
@@ -104,20 +118,22 @@ TASK 2 says "login with the account just created". We create that account throug
 | R1 | **Third-party ads** (Google vignette pop-ups, late iframes) cover elements or shift the layout, causing random click failures | High | High | All ad domains are aborted at the network layer (`utils/ad-blocker.ts`) for every test |
 | R2 | **Shared public environment**: other people create the same data, the DB fills up, the site may be reset | High | Medium | Unique email per test; API setup and **teardown** of every account; no reliance on pre-existing data |
 | R3 | **No control over deployments**: the site can change markup or text at any time, with no versioning or changelog | Medium | High | Stable `data-qa` / role locators; locators kept in one place (page objects). A nightly CI run would catch changes without commits, but is blocked for now (R11) |
-| R4 | **Race between Playwright and page scripts**: a click lands before jQuery binds its handler; it "succeeds" but nothing happens | Medium | High | Found during a 3× repeat run. Fixed with an explicit `waitForPageReady()` in the page objects before JS-dependent actions (add to cart, proceed to checkout, payment form) |
+| R4 | **Race between Playwright and page scripts**: a click lands before jQuery binds its handler; it "succeeds" but nothing happens | Medium | High | Found during a 3× repeat run. Fixed with an explicit `waitForPageReady()` (DOMContentLoaded) in the page objects before JS-dependent actions, and AJAX actions wait for the site's own confirmation (the "Added!" modal) before returning. A navigation right after the click would abort the request |
 | R5 | **Transient UI**: the "Your order has been placed successfully!" message exists for only a few ms before the redirect | High | Medium | A `submit` listener on `document` records the message state right after the site's handler runs and reports it via `exposeBinding`. A first version that held the POST with `page.route` proved flaky: Playwright pauses DOM queries during a pending navigation, and holding the request kept that navigation pending |
 | R6 | **The API always returns HTTP 200**; the real status is in the JSON body | Certain | Medium | Assertions check the body's `responseCode` and `message`, not the HTTP status |
 | R7 | **Unstable demo server**: slowness, HTTP 503, "This website is under heavy load (queue full)" pages and Cloudflare 520 errors, all observed on 2026-11-27 | High | High | API setup calls retry on 5xx (up to 3 attempts, never on 4xx); account cleanup never fails a test (it becomes a `cleanup-warning` annotation); 15 s / 30 s timeouts; 1 retry **in CI only**, so a flaky pass is reported as "flaky" and not hidden. UI pages that return "queue full" are **not** retried inside the test: that would hide real outages |
 | R8 | **Rate limiting or bot protection** under heavy parallel runs | Low | High | Workers are capped (3 locally, 2 in CI); API setup reduces UI traffic |
 | R9 | **Test data drift**: product names or prices change | Low | Medium | The listing is asserted against `products.json` first, so the failure points at the data |
+| R10 | **False confidence**: a test passes but checks too little, or a known-bug test passes for the wrong reason | Medium | High | Assertions on URL, text and data; negative tests also check that the user is *not* logged in; API cross-check. `test.fail()` makes an unexpected pass red: this caught a test-side race in TC-19 during development |
 | R11 | **CI blocked by bot protection**: Cloudflare blocks GitHub-hosted runner IPs, either with HTTP 403 or with a "One moment, please..." challenge page, so all tests fail in GitHub Actions regardless of code | Certain (on GitHub-hosted runners) | High | Proven with trace evidence in runs 45969726523 (403) and 45982554686 (challenge page). Automatic CI triggers removed to avoid a misleading red status; pipeline kept for manual / self-hosted use (README §8). Bypassing the bot protection is deliberately out of scope |
-| R10 | **False confidence**: a test passes but checks too little | Medium | High | Assertions on URL, text and data; negative tests also check that the user is *not* logged in; API cross-check |
+| R12 | **Code-level mistakes** (missing `await`, leftover `test.only`, hard waits) | Medium | High | ESLint with `no-floating-promises` and `eslint-plugin-playwright` rules, Prettier, type check; all run in CI |
 
 ## 6. Defects found
 
 | ID | Title | Severity | Test |
 |---|---|---|---|
 | [BUG-AE-01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) | Submitted password echoed in plain text into the HTML after a failed login | Major (security) | TC-16 |
+| [BUG-AE-02](docs/bugs/BUG-AE-02-cart-accepts-zero-and-negative-quantity.md) | Cart accepts quantity 0 and -1, producing Rs. 0 and negative line totals | Major (data integrity) | TC-19 |
 
 Other observations (not filed as bugs, but worth raising):
 - The API returns HTTP 200 for every outcome (R6), which breaks standard HTTP semantics.
@@ -126,15 +142,14 @@ Other observations (not filed as bugs, but worth raising):
 
 ## 7. Improvements with more time
 
-1. **Make CI run for real:** self-hosted runner or an environment that allows CI traffic, then re-enable push / PR / nightly triggers (R11).
-2. **Cross-browser and mobile:** add Firefox, WebKit and a `Pixel 7` project in `playwright.config.ts`. Run all of them nightly and Chromium only on PRs.
-3. **Authenticated state reuse:** log in once per worker with `storageState` for tests where login is a precondition, not the feature under test (TC-11). This saves about 4 s per test.
+1. **Make CI run for real:** self-hosted runner or an environment that allows CI traffic, then re-enable push / PR / nightly triggers (R11). Run Chromium on PRs and all three browsers nightly.
+2. **Authenticated state reuse:** log in once per worker with `storageState` for tests where login is a precondition, not the feature under test (TC-11, TC-22). This saves about 4 s per test.
+3. **Mobile:** add a `Pixel 7` / `iPhone 14` project for the smoke tests.
 4. **Publish the HTML report** to GitHub Pages from CI, and post a summary comment on PRs.
 5. **Notifications:** post nightly failures to Slack or Teams.
 6. **Fill the backlog in §4**, starting with the High items.
-7. **Data-driven registration validation** from a CSV or JSON table.
-8. **Accessibility:** run `@axe-core/playwright` on the key pages.
-9. **Visual regression:** `toHaveScreenshot()` on stable regions (the header and the cart table) with ads masked.
-10. **Allure report** if stakeholders want history and trend charts.
-11. **Linting:** ESLint with `eslint-plugin-playwright` and Prettier, plus a pre-commit hook, so style and common mistakes (missing `await`, `page.waitForTimeout`) are caught before review.
-12. **Contract tests** for the remaining public API endpoints (products, brands, search).
+7. **Accessibility:** run `@axe-core/playwright` on the key pages.
+8. **Visual regression:** `toHaveScreenshot()` on stable regions (the header and the cart table) with ads masked.
+9. **Allure report** if stakeholders want history and trend charts.
+10. **Pre-commit hook** (husky + lint-staged) so lint and format run before every commit, not only in CI.
+11. **Contract tests** for the remaining public API endpoints (products, brands, search).
