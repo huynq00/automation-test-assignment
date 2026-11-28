@@ -9,7 +9,7 @@ End-to-end tests for [automationexercise.com](https://automationexercise.com), w
 | **Stability** | Full suite run 3× back to back (`--repeat-each=3`): 138 / 138 passed, 0 flaky (2026-11-28) |
 | **Bugs found** | 6, each with a report in [`docs/bugs/`](docs/bugs/) and a test that reproduces it: [01](docs/bugs/BUG-AE-01-password-echoed-in-html.md) password echoed into HTML · [02](docs/bugs/BUG-AE-02-cart-accepts-zero-and-negative-quantity.md) cart accepts quantity 0 / -1 · [03](docs/bugs/BUG-AE-03-email-case-sensitive.md) emails are case-sensitive · [04](docs/bugs/BUG-AE-04-protected-pages-accessible-to-guests.md) checkout/account pages open to guests · [05](docs/bugs/BUG-AE-05-empty-order-can-be-placed.md) empty order can reach "Place Order" · [06](docs/bugs/BUG-AE-06-session-cookie-not-secure.md) session cookie not `Secure` |
 | **Code quality** | TypeScript strict, ESLint (`typescript-eslint` + `eslint-plugin-playwright`), Prettier. All three run in CI |
-| **CI** | ✅ Latest run: [28 / 28 passed](https://github.com/huynq00/automation-test-assignment/actions/runs/46092979085) (type check, lint, format check, tests). Manual trigger only, because the site's Cloudflare bot protection **intermittently** blocks GitHub-hosted runners (HTTP 403 or a "One moment, please..." challenge page). Details and evidence in [§8](#8-ci-pipeline) |
+| **CI** | Last green run: [28 / 28 passed](https://github.com/huynq00/automation-test-assignment/actions/runs/46092979085) (type check, lint, format check, tests), before the suite grew to 46 tests. The run on the 46-test suite passed type check, lint and format check, but its tests were blocked before reaching the site (Cloudflare challenge page and "queue full"). Manual trigger only, because the site **intermittently** blocks GitHub-hosted runners. Details and evidence in [§8](#8-ci-pipeline) |
 | **Strategy** | [TEST_STRATEGY.md](TEST_STRATEGY.md) |
 
 ---
@@ -180,7 +180,8 @@ A report from a full local run is committed in [`reports/`](reports/):
 > |---|---|---|---|
 > | [45969726523](https://github.com/huynq00/automation-test-assignment/actions/runs/45969726523) (push) | ✅ | ❌ 16/16 | **HTTP 403** from `server: cloudflare`; blank pages in the failure screenshots |
 > | [45982554686](https://github.com/huynq00/automation-test-assignment/actions/runs/45982554686) (manual) | ✅ | ❌ 16/16 | **Bot challenge page** titled *"One moment, please..."* (HTML instead of JSON from the API, no site content in the UI) |
-> | [46092979085](https://github.com/huynq00/automation-test-assignment/actions/runs/46092979085) (manual, current code) | ✅ incl. lint + format | ✅ **28/28** | Normal site responses: the runner was not blocked |
+> | [46092979085](https://github.com/huynq00/automation-test-assignment/actions/runs/46092979085) (manual, 28-test suite) | ✅ incl. lint + format | ✅ **28/28** | Normal site responses: the runner was not blocked |
+> | [46157000722](https://github.com/huynq00/automation-test-assignment/actions/runs/46157000722) (manual, 46-test suite) | ✅ incl. lint + format | ❌ 46/46 | **Challenge page** *"One moment, please..."* and *"This website is under heavy load (queue full)"* pages; API calls got HTML instead of JSON. The same 46 tests pass locally (46/46, and 138/138 over 3 repeated runs) |
 >
 > Because the block is unpredictable, the automatic `push` / `pull_request` / nightly triggers were removed: a red ❌ caused by the block would only report Cloudflare, not the tests. The workflow is kept so the pipeline design can be reviewed and reused. The tests deliberately do **not** try to bypass the bot protection.
 >

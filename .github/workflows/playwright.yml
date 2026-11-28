@@ -4,7 +4,7 @@ name: E2E Tests
 # automationexercise.com sits behind Cloudflare bot protection, which
 # intermittently blocks GitHub-hosted runner IPs: run 45969726523 got HTTP 403,
 # run 45982554686 got a "One moment, please..." challenge page, while run
-# 46092979085 passed 28/28. A run on every push could fail for reasons that say
+# 46092979085 passed 28/28, run 46157000722 was blocked again. A run on every push could fail for reasons that say
 # nothing about the tests, so it is triggered manually. For reliable CI, use a
 # self-hosted runner or an environment that allows CI traffic (see README §8).
 on:
